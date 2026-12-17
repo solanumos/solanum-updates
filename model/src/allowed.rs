@@ -1,0 +1,46 @@
+use std::fs;
+use std::path::Path;
+
+use solanum_common::bus::Bus;
+use solanum_common::words::t;
+
+use crate::{pause, time};
+
+pub const HELD: u8 = 75;
+const WENT_BACK: &str = "/run/solanum/restore-point";
+const MOUNTS: &str = "/proc/self/mountinfo";
+const MANAGER: &str = "org.freedesktop.NetworkManager";
+const MANAGER_PATH: &str = "/org/freedesktop/NetworkManager";
+
+fn swapped(mounts: &str) -> bool {
+    let root = mounts.lines().rev().find_map(|line| {
+        let mut fields = line.split(' ').skip(3);
+        let (root, target) = (fields.next()?, fields.next()?);
+        (target == "/").then_some(root)
+    });
+    root.is_some_and(|root| root.starts_with("/@-"))
+}
+
+pub fn went_back() -> bool {
+    Path::new(WENT_BACK).exists() || fs::read_to_string(MOUNTS).is_ok_and(|mounts| swapped(&mounts))
+}
+
+fn metered() -> bool {
+    let metered = Bus::system()
+        .and_then(|bus| bus.property::<u32>(MANAGER, MANAGER_PATH, MANAGER, "Metered"));
+    matches!(metered, Ok(1 | 3))
+}
+
+pub fn waits() -> Option<String> {
+    if went_back() {
+        return Some(t(
+            "Updates wait: you went back to an earlier restore point, so restart first",
+            &[],
+        ));
+    }
+    if let Some(pause) = pause::read() {
+        let until = time::date(pause.until);
+        return Some(t("Updates wait: they're paused until %s", &[&until]));
+    }
+    metered().then(|| t("Updates wait: this connection is metered", &[]))
+}
