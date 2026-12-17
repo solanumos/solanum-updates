@@ -1,0 +1,73 @@
+use solanum_common::run::Limit;
+use solanum_common::words::t;
+
+use crate::{Pending, ours};
+
+const LIMIT: u64 = 120;
+const MOST: usize = 16 << 20;
+
+#[derive(Clone, Debug, Default)]
+pub struct Planned {
+    pub debian: Vec<Pending>,
+    pub solanum: Vec<Pending>,
+    pub removed: Vec<String>,
+}
+
+pub fn bare(name: &str) -> &str {
+    name.split_once(':').map_or(name, |(bare, _)| bare)
+}
+
+pub fn complaint(errors: &str) -> String {
+    let said = errors.lines().rev().find_map(|line| {
+        line.strip_prefix("E:")
+            .or_else(|| line.strip_prefix("Error:"))
+    });
+    said.unwrap_or(errors).trim().to_string()
+}
+
+fn installed(line: &str) -> Option<Pending> {
+    let (name, rest) = line.strip_prefix("Inst ")?.split_once(' ')?;
+    let (from, rest) = match rest.strip_prefix('[') {
+        Some(rest) => rest.split_once("] ")?,
+        None => ("", rest),
+    };
+    let to = rest.strip_prefix('(')?.split([' ', ')']).next()?;
+    Some(Pending {
+        name: bare(name).to_string(),
+        from: from.to_string(),
+        to: to.to_string(),
+    })
+}
+
+fn read(text: &str) -> Planned {
+    let mut planned = Planned::default();
+    for line in text.lines() {
+        if let Some(name) = line.strip_prefix("Remv ") {
+            let name = name.split(' ').next().unwrap_or(name);
+            planned.removed.push(bare(name).to_string());
+        } else if let Some(item) = installed(line) {
+            match ours(&item.name) {
+                true => planned.solanum.push(item),
+                false => planned.debian.push(item),
+            }
+        }
+    }
+    planned.debian.sort_by(|a, b| a.name.cmp(&b.name));
+    planned.solanum.sort_by(|a, b| a.name.cmp(&b.name));
+    planned
+}
+
+pub fn planned() -> Result<Planned, String> {
+    let output = Limit::secs(LIMIT)
+        .most(MOST)
+        .english()
+        .capture("apt-get", &["-s", "full-upgrade"])
+        .map_err(|error| t("apt-get can't start: %s", &[&error]))?;
+    if output.timed_out {
+        return Err(t("apt-get took longer than two minutes", &[]));
+    }
+    if !output.ok() {
+        return Err(complaint(&output.errors()));
+    }
+    Ok(read(&output.text()))
+}

@@ -1,2 +1,28 @@
+use std::env;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+
+pub mod system;
 pub mod time;
 pub mod version;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pending {
+    pub name: String,
+    pub from: String,
+    pub to: String,
+}
+
+pub fn ours(name: &str) -> bool {
+    name == "solanum" || name.starts_with("solanum-")
+}
+
+fn runs(path: &Path) -> bool {
+    path.metadata()
+        .is_ok_and(|info| info.is_file() && info.permissions().mode() & 0o111 != 0)
+}
+
+pub fn there(program: &str) -> bool {
+    let folders = env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into());
+    env::split_paths(&folders).any(|folder| runs(&folder.join(program)))
+}
