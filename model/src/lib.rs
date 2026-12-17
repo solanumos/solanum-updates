@@ -2,6 +2,7 @@ use std::env;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
+pub mod apps;
 pub mod system;
 pub mod time;
 pub mod version;
