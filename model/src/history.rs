@@ -1,5 +1,10 @@
 use solanum_common::words::t;
 
+use crate::points::{self, Point};
+use crate::{aptlog, flatpaklog};
+
+const SHOWN: usize = 500;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
     Installed,
@@ -35,6 +40,13 @@ pub struct Run {
     pub by: String,
     pub failed: bool,
     pub packages: Vec<Package>,
+    pub point: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct History {
+    pub runs: Vec<Run>,
+    pub problems: Vec<String>,
 }
 
 impl Change {
@@ -134,5 +146,28 @@ impl Run {
             parts.push(t("ended with an error", &[]));
         }
         parts.join(", ")
+    }
+}
+
+fn name_points(runs: &mut [Run], points: &[Point]) {
+    for at in 0..runs.len() {
+        let before = runs.get(at + 1);
+        let since = before.map(|run| run.ended.unwrap_or(run.at));
+        runs[at].point = points::before(points, since, runs[at].at);
+    }
+}
+
+impl History {
+    pub fn read() -> History {
+        let (mut runs, problem) = aptlog::read(SHOWN + 1);
+        name_points(&mut runs, &points::read());
+        let (apps, other) = flatpaklog::read();
+        runs.extend(apps);
+        runs.sort_by_key(|run| std::cmp::Reverse(run.at));
+        runs.truncate(SHOWN);
+        History {
+            runs,
+            problems: problem.into_iter().chain(other).collect(),
+        }
     }
 }

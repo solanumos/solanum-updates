@@ -54,6 +54,7 @@ fn parse(text: &str, now: i64) -> Vec<Run> {
                 by: String::new(),
                 failed: false,
                 packages: vec![package],
+                point: None,
             }),
         }
     }

@@ -10,6 +10,7 @@ pub mod flatpaklog;
 pub mod history;
 pub mod later;
 pub mod pause;
+pub mod points;
 pub mod programs;
 pub mod restart;
 pub mod system;

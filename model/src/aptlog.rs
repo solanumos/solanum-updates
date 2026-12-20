@@ -125,6 +125,7 @@ impl Entry {
             by: self.by,
             failed: self.failed,
             packages: self.packages,
+            point: None,
         })
     }
 }
