@@ -1,3 +1,4 @@
+mod act;
 mod show;
 
 use std::env;
@@ -8,7 +9,9 @@ use solanum_common::words::{self, t};
 
 const USAGE: &str = "usage: solanum-updates [--tui]
        solanum-updates waiting [--json]
-                                    what waits from Debian, Solanum, Flatpak and the firmware";
+                                    what waits from Debian, Solanum, Flatpak and the firmware
+       solanum-updates run [system|apps|firmware] [--events]
+                                    update everything but the firmware, or one part";
 
 pub fn usage() -> ExitCode {
     eprintln!("{}", t(USAGE, &[]));
@@ -24,11 +27,18 @@ fn main() -> ExitCode {
     log::start("solanum-updates");
     words::start("solanum-updates");
     let args: Vec<String> = env::args().skip(1).collect();
-    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let mut words: Vec<&str> = args.iter().map(String::as_str).collect();
+    let relayed = words.len() > 1 && words.last() == Some(&"--events");
+    if relayed {
+        words.pop();
+    }
     if matches!(words.first(), Some(&"waiting")) {
         show::end_with_the_reader();
     }
     match words[..] {
+        ["run"] => act::act(act::run("all"), relayed),
+        ["run", part @ ("system" | "apps" | "firmware")] => act::act(act::run(part), relayed),
+        _ if relayed => usage(),
         ["-h" | "--help"] => said(&t(USAGE, &[])),
         ["waiting"] => show::waiting(),
         ["waiting", "--json"] => show::waiting_json(),

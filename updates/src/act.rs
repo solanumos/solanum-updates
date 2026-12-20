@@ -1,0 +1,121 @@
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use solanum_common::events::{self, Ending, Event, Events, Kind};
+use solanum_common::privilege::{self, DISMISSED, NOT_ALLOWED, Root};
+use solanum_common::words::t;
+
+const LIMIT: Duration = Duration::from_secs(10 * 60 * 60);
+
+pub fn run(part: &str) -> Root {
+    let root = privilege::root("updates").action("run");
+    root.verb(part, &[]).within(LIMIT)
+}
+
+pub fn start_failed(error: &io::Error) -> String {
+    t("Can't start updates-helper: %s", &[error])
+}
+
+fn code(ending: &Ending) -> ExitCode {
+    match ending.code {
+        Some(0) if ending.ok() => ExitCode::SUCCESS,
+        Some(code @ 1..=255) => ExitCode::from(code as u8),
+        _ => ExitCode::FAILURE,
+    }
+}
+
+struct Plain {
+    live: bool,
+    moving: bool,
+}
+
+impl Plain {
+    fn line(&mut self, text: &str, aside: bool) {
+        if self.moving {
+            print!("\r\x1b[K");
+            let _ = io::stdout().flush();
+            self.moving = false;
+        }
+        match aside {
+            true => eprintln!("{text}"),
+            false => println!("{text}"),
+        }
+    }
+
+    fn heard(&mut self, event: &Event) {
+        match event.kind {
+            Kind::Log | Kind::Done => {}
+            Kind::Progress if self.live && event.total > 0 => {
+                let percent = event.done * 100 / event.total;
+                print!("\r\x1b[K{percent:>3} %  {}", event.text);
+                let _ = io::stdout().flush();
+                self.moving = true;
+            }
+            Kind::Progress => {}
+            Kind::Warn | Kind::Fail => self.line(&event.text, true),
+            _ => self.line(&event.text, false),
+        }
+    }
+
+    fn asked(&mut self, event: &Event, started: &mut Events) {
+        self.line(&event.text, false);
+        for (at, item) in event.items.iter().enumerate() {
+            self.line(&format!("  {}  {item}", at + 1), false);
+        }
+        print!("{} ", t("Type a number and press Enter:", &[]));
+        let _ = io::stdout().flush();
+        let mut line = String::new();
+        let _ = io::stdin().lock().read_line(&mut line);
+        let picked = line.trim().parse::<usize>().ok();
+        let picked = picked.and_then(|at| event.items.get(at.checked_sub(1)?));
+        match picked {
+            Some(item) => {
+                let _ = started.answer(item);
+            }
+            None => started.stop(),
+        }
+    }
+}
+
+fn told(mut started: Events) -> Ending {
+    let mut plain = Plain {
+        live: io::stdout().is_terminal(),
+        moving: false,
+    };
+    while let Some(event) = started.next() {
+        match event.kind.asks() {
+            true => plain.asked(&event, &mut started),
+            false => plain.heard(&event),
+        }
+    }
+    started.end()
+}
+
+pub fn act(root: Root, relayed: bool) -> ExitCode {
+    let started = match root.run() {
+        Ok(started) => started,
+        Err(error) => {
+            eprintln!("solanum-updates: {}", start_failed(&error));
+            return ExitCode::FAILURE;
+        }
+    };
+    if relayed {
+        return match events::relay(started) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(ending) => code(&ending),
+        };
+    }
+    let ending = told(started);
+    match ending.code {
+        Some(DISMISSED | NOT_ALLOWED) => {
+            let no = "No administrator allowed it, so nothing changed";
+            eprintln!("{}", t(no, &[]));
+        }
+        _ if !ending.ok() && !ending.errors.trim().is_empty() => {
+            eprintln!("{}", ending.errors.trim());
+        }
+        _ => {}
+    }
+    code(&ending)
+}
