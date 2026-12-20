@@ -6,7 +6,7 @@ use solanum_common::words::t;
 use updates_model::restart;
 
 use crate::work::{Done, Trouble, awake, say};
-use crate::{apps, packages};
+use crate::{apps, firmware, packages};
 
 const CALLER: &str = "PKEXEC_UID";
 
@@ -86,4 +86,23 @@ pub fn only_apps(call: &Call) -> Done {
     packages::here()?;
     let _awake = awake();
     ended(&[flatpaks(call)], call.caller.uid)
+}
+
+pub fn only_firmware(_: &Call) -> Done {
+    let _awake = awake();
+    let restart = match firmware::update() {
+        Ok(restart) => restart,
+        Err(Trouble::Failed(why)) => {
+            say(Kind::Fail, &why);
+            result(&t("The firmware wasn't updated", &[]), &[], "FAIL");
+            return Err(Trouble::Told.into());
+        }
+        Err(trouble) => return Err(trouble.into()),
+    };
+    let words = match restart {
+        true => t("Restart to finish updating the firmware.", &[]),
+        false => t("The firmware needs no restart", &[]),
+    };
+    result(&words, &[], "PASS");
+    Ok(())
 }

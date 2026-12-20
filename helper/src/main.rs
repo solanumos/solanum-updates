@@ -1,4 +1,5 @@
 mod apps;
+mod firmware;
 mod lists;
 mod mirror;
 mod needed;
@@ -36,6 +37,9 @@ fn main() -> ExitCode {
         .within(LONGEST)
         .action("run")
         .verb("apps", "", run::only_apps)
+        .within(LONGEST)
+        .action("run")
+        .verb("firmware", "", run::only_firmware)
         .within(LONGEST)
         .action("run")
         .verb("auto", "on|off", switches::auto)
