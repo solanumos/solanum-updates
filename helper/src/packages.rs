@@ -6,7 +6,7 @@ use solanum_common::words::t;
 use updates_model::{allowed, restart, system};
 
 use crate::work::{self, Trouble, agreed, changed, say};
-use crate::{lists, needed};
+use crate::{lists, needed, room};
 
 const LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
 const FINISHING: Duration = Duration::from_secs(30 * 60);
@@ -98,5 +98,6 @@ pub fn update() -> Result<(), Trouble> {
     if !planned(whole)? {
         return Ok(());
     }
+    room::enough()?;
     upgrade()
 }

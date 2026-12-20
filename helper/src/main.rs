@@ -2,6 +2,7 @@ mod lists;
 mod mirror;
 mod needed;
 mod packages;
+mod room;
 mod run;
 mod switches;
 mod work;
