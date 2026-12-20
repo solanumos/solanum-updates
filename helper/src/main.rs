@@ -27,5 +27,10 @@ fn main() -> ExitCode {
                 &[],
             ),
         )
+        .verb("pause", "off|[1-5]", switches::pause)
+        .describe(
+            &t("Pause automatic updates", &[]),
+            &t("Pausing automatic updates needs an administrator", &[]),
+        )
         .serve()
 }

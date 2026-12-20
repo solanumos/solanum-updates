@@ -7,6 +7,7 @@ use solanum_common::fs as files;
 use solanum_common::privilege::Call;
 use solanum_common::words::t;
 use updates_model::schedule::{self, ANY, TIMER, TIMERS};
+use updates_model::{pause, time};
 
 use crate::work::{Done, say, started, systemctl};
 
@@ -63,5 +64,22 @@ pub fn time(call: &Call) -> Done {
             at => t("Updates install at %s, or within 15 minutes after", &[&at]),
         },
     );
+    Ok(())
+}
+
+pub fn pause(call: &Call) -> Done {
+    let failed = |error: io::Error| t("%s can't be changed: %s", &[&pause::FILE, &error]);
+    let words = match call.args[0].parse() {
+        Ok(weeks) => {
+            let pause = pause::write(weeks).map_err(failed)?;
+            let until = time::date(pause.until);
+            t("Automatic updates are paused until %s", &[&until])
+        }
+        Err(_) => {
+            pause::clear().map_err(failed)?;
+            t("Automatic updates aren't paused", &[])
+        }
+    };
+    say(Kind::Ok, &words);
     Ok(())
 }
