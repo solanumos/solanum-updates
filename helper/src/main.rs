@@ -1,3 +1,5 @@
+mod lists;
+mod mirror;
 mod switches;
 mod work;
 
@@ -5,6 +7,7 @@ use std::process::ExitCode;
 
 use solanum_common::privilege::Helper;
 use solanum_common::words::{self, t};
+use updates_model::mirror::PATTERN;
 
 const CLOCK: &str = "any|([01][0-9]|2[0-3]):[0-5][0-9]";
 
@@ -31,6 +34,11 @@ fn main() -> ExitCode {
         .describe(
             &t("Pause automatic updates", &[]),
             &t("Pausing automatic updates needs an administrator", &[]),
+        )
+        .verb("mirror", PATTERN, mirror::set)
+        .describe(
+            &t("Change the mirror Debian's packages come from", &[]),
+            &t("Changing Debian's mirror needs an administrator", &[]),
         )
         .serve()
 }
