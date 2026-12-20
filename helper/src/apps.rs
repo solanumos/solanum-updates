@@ -39,6 +39,13 @@ impl Seen {
         events::send(&Event::progress(&text, self.done, self.total));
         self.done += 1;
     }
+
+    fn finished(&self) {
+        if self.done > 0 {
+            let text = t("The apps are up to date", &[]);
+            events::send(&Event::progress(&text, self.total, self.total));
+        }
+    }
 }
 
 fn followed(person: Option<&Caller>, whose: &str, total: usize) -> Result<(), Trouble> {
@@ -68,7 +75,10 @@ fn followed(person: Option<&Caller>, whose: &str, total: usize) -> Result<(), Tr
             say(Kind::Skip, &t("Stopped, so the rest of the apps wait", &[]));
             Err(Trouble::Stopped)
         }
-        (false, true) => Ok(()),
+        (false, true) => {
+            seen.finished();
+            Ok(())
+        }
         (false, false) => {
             let why = match ending.errors.is_empty() {
                 true => ending.to_string(),
