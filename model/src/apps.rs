@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use solanum_common::events::clean;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
 
@@ -30,14 +31,16 @@ pub fn complaint(errors: &str) -> String {
 fn read(text: &str) -> Vec<Pending> {
     text.lines()
         .filter_map(|line| {
-            let mut fields = line.split('\t').map(str::trim);
+            let mut fields = line
+                .split('\t')
+                .map(|field| clean(field.trim()).into_owned());
             let mut next = || fields.next().unwrap_or_default();
             let (name, id, to) = (next(), next(), next());
             let name = if name.is_empty() { id } else { name };
             (!name.is_empty()).then(|| Pending {
-                name: name.to_string(),
+                name,
                 from: String::new(),
-                to: to.to_string(),
+                to,
             })
         })
         .collect()

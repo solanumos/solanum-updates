@@ -1,6 +1,7 @@
 use std::fs;
 
 use serde_json::Value;
+use solanum_common::events::clean;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
 
@@ -17,12 +18,8 @@ pub fn here() -> bool {
 }
 
 fn word(value: &Value, key: &str) -> String {
-    value[key]
-        .as_str()
-        .unwrap_or_default()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    let text = clean(value[key].as_str().unwrap_or_default()).into_owned();
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn read(text: &str) -> Option<Vec<Pending>> {
