@@ -6,6 +6,7 @@ pub mod allowed;
 pub mod apps;
 pub mod firmware;
 pub mod pause;
+pub mod programs;
 pub mod system;
 pub mod time;
 pub mod version;
