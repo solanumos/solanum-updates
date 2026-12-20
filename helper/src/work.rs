@@ -3,8 +3,11 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use solanum_common::bus::Bus;
+use solanum_common::bus::zbus::zvariant::OwnedFd;
 use solanum_common::events::{self, Answer, Ending, Event, Events, Kind};
 use solanum_common::lock::{self, Busy, Held};
+use solanum_common::log;
 use solanum_common::privilege::FAILED;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
@@ -21,6 +24,10 @@ const UNASKED: [&str; 5] = [
     "NEEDRESTART_SUSPEND=1",
     "APT_LISTCHANGES_FRONTEND=none",
 ];
+const LOGIND: &str = "org.freedesktop.login1";
+const LOGIND_PATH: &str = "/org/freedesktop/login1";
+const MANAGER: &str = "org.freedesktop.login1.Manager";
+const HELD_OFF: &str = "sleep:shutdown:handle-lid-switch";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Trouble {
@@ -85,6 +92,19 @@ pub fn agreed(question: &str, yes: &str) -> Result<(), Trouble> {
         true => Ok(()),
         false => Err(stopped()),
     }
+}
+
+pub fn awake() -> Option<OwnedFd> {
+    let why = t("Updating this computer", &[]);
+    let body = (HELD_OFF, "solanum-updates", why.as_str(), "block");
+    let held =
+        Bus::system().and_then(|bus| bus.call(LOGIND, LOGIND_PATH, MANAGER, "Inhibit", &body));
+    held.inspect_err(|error| {
+        log::warn(format_args!(
+            "the computer may sleep while it updates: {error}"
+        ));
+    })
+    .ok()
 }
 
 pub fn hold() -> Result<Held, Trouble> {
