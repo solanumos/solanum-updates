@@ -11,7 +11,9 @@ const USAGE: &str = "usage: solanum-updates [--tui]
        solanum-updates waiting [--json]
                                     what waits from Debian, Solanum, Flatpak and the firmware
        solanum-updates run [system|apps|firmware] [--events]
-                                    update everything but the firmware, or one part";
+                                    update everything but the firmware, or one part
+       solanum-updates history [--json]
+                                    what was installed, updated and removed, and when";
 
 pub fn usage() -> ExitCode {
     eprintln!("{}", t(USAGE, &[]));
@@ -32,7 +34,7 @@ fn main() -> ExitCode {
     if relayed {
         words.pop();
     }
-    if matches!(words.first(), Some(&"waiting")) {
+    if matches!(words.first(), Some(&("waiting" | "history"))) {
         show::end_with_the_reader();
     }
     match words[..] {
@@ -42,6 +44,8 @@ fn main() -> ExitCode {
         ["-h" | "--help"] => said(&t(USAGE, &[])),
         ["waiting"] => show::waiting(),
         ["waiting", "--json"] => show::waiting_json(),
+        ["history"] => show::history(),
+        ["history", "--json"] => show::history_json(),
         _ => usage(),
     }
 }

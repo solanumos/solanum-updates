@@ -109,3 +109,58 @@ pub fn waiting_json() -> ExitCode {
     });
     print(&shown)
 }
+
+pub fn heading(run: &Run) -> String {
+    format!("{}  {}", time::when(run.at), run.label())
+}
+
+pub fn back(point: u32) -> String {
+    t(
+        "solanum-restore back %d goes back to before this",
+        &[&point],
+    )
+}
+
+pub fn history() -> ExitCode {
+    let history = History::read();
+    for why in &history.problems {
+        eprintln!("{why}");
+    }
+    if history.runs.is_empty() {
+        println!(
+            "{}",
+            t("Nothing was installed, updated or removed yet", &[])
+        );
+    }
+    for run in &history.runs {
+        println!("{}: {}", heading(run), run.summary());
+        for one in &run.packages {
+            println!("  {}  {}", one.name, one.changed());
+        }
+        if let Some(point) = run.point {
+            println!("  {}", back(point));
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+pub fn history_json() -> ExitCode {
+    let history = History::read();
+    let runs: Vec<Value> = history
+        .runs
+        .iter()
+        .map(|run| {
+            let packages: Vec<Value> = run
+                .packages
+                .iter()
+                .map(|one| {
+                    json!({"name": one.name, "change": one.change.word(),
+                        "from": one.from, "to": one.to})
+                })
+                .collect();
+            json!({"date": time::stamp(run.at), "what": run.what.word(), "label": run.label(),
+                "by": run.by, "failed": run.failed, "point": run.point, "packages": packages})
+        })
+        .collect();
+    print(&json!({"runs": runs, "problems": history.problems}))
+}
