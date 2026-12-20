@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use solanum_common::log;
 use solanum_common::words::{self, t};
 use updates_model::schedule::{self, ANY};
-use updates_model::{mirror, pause};
+use updates_model::{allowed, mirror, pause};
 
 const USAGE: &str = "usage: solanum-updates [--tui]
        solanum-updates waiting [--json]
@@ -26,7 +26,8 @@ const USAGE: &str = "usage: solanum-updates [--tui]
        solanum-updates pause [WEEKS|off] [--events]
                                     hold them for 1 to 5 weeks
        solanum-updates mirror [URL] [--events]
-                                    where Debian's packages come from";
+                                    where Debian's packages come from
+       solanum-updates allowed      whether an automatic update may start now";
 
 pub fn usage() -> ExitCode {
     eprintln!("{}", t(USAGE, &[]));
@@ -41,6 +42,16 @@ fn refused(why: &str) -> ExitCode {
 fn said(text: &str) -> ExitCode {
     println!("{text}");
     ExitCode::SUCCESS
+}
+
+fn allowed() -> ExitCode {
+    match allowed::waits() {
+        Some(why) => {
+            println!("{why}");
+            ExitCode::from(allowed::HELD)
+        }
+        None => ExitCode::SUCCESS,
+    }
 }
 
 fn now(verb: &str) -> ExitCode {
@@ -116,6 +127,7 @@ fn main() -> ExitCode {
         ["restart", "--json"] => show::restart_json(),
         ["restart", "later"] => show::restart_later(),
         [verb @ ("auto" | "time" | "pause" | "mirror")] => now(verb),
+        ["allowed"] => allowed(),
         _ => usage(),
     }
 }
