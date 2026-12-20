@@ -3,7 +3,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use solanum_common::events::{self, Ending, Event, Events, Kind};
+use solanum_common::events::{self, Answer, Ending, Event, Events, Kind};
 use solanum_common::lock::{self, Busy, Held};
 use solanum_common::privilege::FAILED;
 use solanum_common::run::Limit;
@@ -70,6 +70,21 @@ pub fn changed(command: &[&str], limit: Duration) -> bool {
 pub fn stopped() -> Trouble {
     say(Kind::Skip, &t("Stopped, nothing was updated", &[]));
     Trouble::Stopped
+}
+
+pub fn choose(question: &str, items: &[&str]) -> Result<String, Trouble> {
+    match events::ask(&Event::new(Kind::Choose, question).with(items)) {
+        Answer::Given(item) => Ok(item),
+        Answer::Stopped => Err(stopped()),
+    }
+}
+
+pub fn agreed(question: &str, yes: &str) -> Result<(), Trouble> {
+    let stop = t("Stop", &[]);
+    match choose(question, &[yes, &stop])? == yes {
+        true => Ok(()),
+        false => Err(stopped()),
+    }
 }
 
 pub fn hold() -> Result<Held, Trouble> {

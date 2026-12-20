@@ -3,9 +3,9 @@ use std::time::Duration;
 use solanum_common::apt::Run;
 use solanum_common::events::{self, Kind};
 use solanum_common::words::t;
-use updates_model::{allowed, system};
+use updates_model::{allowed, restart, system};
 
-use crate::work::{self, Trouble, changed, say};
+use crate::work::{self, Trouble, agreed, changed, say};
 use crate::{lists, needed};
 
 const LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
@@ -69,6 +69,15 @@ fn planned(whole: bool) -> Result<bool, Trouble> {
             &[&debian, &solanum],
         ),
     );
+    if !planned.removed.is_empty() {
+        let names: Vec<&str> = planned.removed.iter().map(String::as_str).collect();
+        let names = restart::spoken(&names);
+        say(Kind::Warn, &t("This update removes %s", &[&names]));
+        agreed(
+            &t("Update, and let it remove packages?", &[]),
+            &t("Update", &[]),
+        )?;
+    }
     Ok(true)
 }
 
