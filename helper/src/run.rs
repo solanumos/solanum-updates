@@ -5,8 +5,8 @@ use solanum_common::privilege::Call;
 use solanum_common::words::t;
 use updates_model::restart;
 
-use crate::packages;
 use crate::work::{Done, Trouble, say};
+use crate::{apps, packages};
 
 const CALLER: &str = "PKEXEC_UID";
 
@@ -56,7 +56,31 @@ fn system(call: &Call) -> Result<(), Trouble> {
     told(packages::update(&call.caller))
 }
 
+fn flatpaks(call: &Call) -> Result<(), Trouble> {
+    say(Kind::Rule, &t("Apps", &[]));
+    told(apps::update(&call.caller))
+}
+
+pub fn all(call: &Call) -> Done {
+    packages::here()?;
+    let system = system(call);
+    let apps = match system {
+        Err(Trouble::Stopped | Trouble::Over) => Ok(()),
+        _ if events::stopped() => {
+            say(Kind::Skip, &t("Stopped, so the apps wait", &[]));
+            Err(Trouble::Stopped)
+        }
+        _ => flatpaks(call),
+    };
+    ended(&[system, apps], call.caller.uid)
+}
+
 pub fn only_system(call: &Call) -> Done {
     packages::here()?;
     ended(&[system(call)], call.caller.uid)
+}
+
+pub fn only_apps(call: &Call) -> Done {
+    packages::here()?;
+    ended(&[flatpaks(call)], call.caller.uid)
 }

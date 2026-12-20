@@ -1,3 +1,4 @@
+mod apps;
 mod lists;
 mod mirror;
 mod needed;
@@ -23,7 +24,7 @@ const CLOCK: &str = "any|([01][0-9]|2[0-3]):[0-5][0-9]";
 fn main() -> ExitCode {
     words::start("solanum-updates");
     Helper::new("updates")
-        .verb("system", "", run::only_system)
+        .verb("all", "", run::all)
         .within(LONGEST)
         .action("run")
         .kept()
@@ -31,6 +32,12 @@ fn main() -> ExitCode {
             &t("Update this computer", &[]),
             &t("Updating this computer needs an administrator", &[]),
         )
+        .verb("system", "", run::only_system)
+        .within(LONGEST)
+        .action("run")
+        .verb("apps", "", run::only_apps)
+        .within(LONGEST)
+        .action("run")
         .verb("auto", "on|off", switches::auto)
         .describe(
             &t("Turn automatic updates on or off", &[]),
