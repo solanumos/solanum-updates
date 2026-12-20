@@ -42,10 +42,13 @@ fn ended(done: &[Result<(), Trouble>], uid: u32) -> Done {
     }
 }
 
-fn system(call: &Call) -> Result<(), Trouble> {
+fn requested(call: &Call) {
     if call.caller.uid != 0 {
         unsafe { env::set_var(CALLER, call.caller.uid.to_string()) };
     }
+}
+
+fn system(call: &Call) -> Result<(), Trouble> {
     say(Kind::Rule, &t("Debian and Solanum", &[]));
     told(packages::update(&call.caller))
 }
@@ -57,6 +60,7 @@ fn flatpaks(call: &Call) -> Result<(), Trouble> {
 
 pub fn all(call: &Call) -> Done {
     packages::here()?;
+    requested(call);
     let _awake = awake();
     let system = system(call);
     let apps = match system {
@@ -72,6 +76,7 @@ pub fn all(call: &Call) -> Done {
 
 pub fn only_system(call: &Call) -> Done {
     packages::here()?;
+    requested(call);
     let _awake = awake();
     ended(&[system(call)], call.caller.uid)
 }
