@@ -83,8 +83,12 @@ impl Look {
 }
 
 fn follow(screen: &mut Screen, title: &str, root: Root) {
-    if let Err(error) = screen.follow_root(title, root) {
-        screen.notice(&act::start_failed(&error));
+    let notice = match screen.follow_root(title, root) {
+        Ok(ending) => act::not_allowed(&ending),
+        Err(error) => Some(act::start_failed(&error)),
+    };
+    if let Some(notice) = notice {
+        screen.notice(&notice);
     }
 }
 

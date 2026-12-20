@@ -21,6 +21,11 @@ pub fn start_failed(error: &io::Error) -> String {
     t("Can't start updates-helper: %s", &[error])
 }
 
+pub fn not_allowed(ending: &Ending) -> Option<String> {
+    matches!(ending.code, Some(DISMISSED | NOT_ALLOWED))
+        .then(|| t("No administrator allowed it, so nothing changed", &[]))
+}
+
 fn code(ending: &Ending) -> ExitCode {
     match ending.code {
         Some(0) if ending.ok() => ExitCode::SUCCESS,
@@ -117,15 +122,12 @@ pub fn act(root: Root, relayed: bool) -> ExitCode {
         };
     }
     let (ending, whole) = told(started);
-    match ending.code {
-        Some(DISMISSED | NOT_ALLOWED) => {
-            let no = "No administrator allowed it, so nothing changed";
-            eprintln!("{}", t(no, &[]));
-        }
-        _ if !ending.ok() && !ending.errors.trim().is_empty() => {
+    match not_allowed(&ending) {
+        Some(why) => eprintln!("{why}"),
+        None if !ending.ok() && !ending.errors.trim().is_empty() => {
             eprintln!("{}", ending.errors.trim());
         }
-        _ => {}
+        None => {}
     }
     match ending.ok() && !whole {
         true => ExitCode::FAILURE,
