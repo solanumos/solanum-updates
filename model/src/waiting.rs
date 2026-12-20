@@ -45,9 +45,16 @@ impl Part {
     }
 }
 
+fn plain(version: &str) -> &str {
+    match version.strip_prefix('v') {
+        Some(rest) if rest.starts_with(|first: char| first.is_ascii_digit()) => rest,
+        _ => version,
+    }
+}
+
 impl Pending {
     pub fn change(&self) -> String {
-        match (self.from.as_str(), self.to.as_str()) {
+        match (plain(&self.from), plain(&self.to)) {
             ("", to) => to.to_string(),
             (from, to) => format!("{from} → {to}"),
         }
