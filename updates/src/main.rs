@@ -1,5 +1,6 @@
 mod act;
 mod show;
+mod tell;
 
 use std::env;
 use std::process::ExitCode;
@@ -10,7 +11,7 @@ use updates_model::schedule::{self, ANY};
 use updates_model::{allowed, mirror, pause};
 
 const USAGE: &str = "usage: solanum-updates [--tui]
-       solanum-updates waiting [--json]
+       solanum-updates waiting [--json|--bar]
                                     what waits from Debian, Solanum, Flatpak and the firmware
        solanum-updates run [system|apps|firmware] [--events]
                                     update everything but the firmware, or one part
@@ -119,6 +120,7 @@ fn main() -> ExitCode {
         ["-h" | "--help"] => said(&t(USAGE, &[])),
         ["waiting"] => show::waiting(),
         ["waiting", "--json"] => show::waiting_json(),
+        ["waiting", "--bar"] => tell::bar(),
         ["history"] => show::history(),
         ["history", "--json"] => show::history_json(),
         ["notes"] => show::notes(),
