@@ -130,6 +130,7 @@ fn main() -> ExitCode {
         ["restart", "later"] => show::restart_later(),
         [verb @ ("auto" | "time" | "pause" | "mirror")] => now(verb),
         ["allowed"] => allowed(),
+        ["notice"] => tell::notice(),
         _ => usage(),
     }
 }

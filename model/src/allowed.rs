@@ -25,7 +25,7 @@ pub fn went_back() -> bool {
     Path::new(WENT_BACK).exists() || fs::read_to_string(MOUNTS).is_ok_and(|mounts| swapped(&mounts))
 }
 
-fn metered() -> bool {
+pub fn metered() -> bool {
     let metered = Bus::system()
         .and_then(|bus| bus.property::<u32>(MANAGER, MANAGER_PATH, MANAGER, "Metered"));
     matches!(metered, Ok(1 | 3))

@@ -1,9 +1,22 @@
+use std::fs;
+use std::io;
+use std::path::PathBuf;
 use std::process::ExitCode;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::json;
+use solanum_common::bus::Bus;
+use solanum_common::bus::dunst::{Answer, Dunst, Notice};
 use solanum_common::words::t;
+use solanum_common::{fs as files, log, paths, run};
 use updates_model::waiting::{Part, Waiting};
-use updates_model::{apps, system};
+use updates_model::{allowed, apps, firmware, later, restart, system, time};
+
+use crate::show::me;
+
+const APP: &str = "solanum-updates";
+const WAIT: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub fn bar() -> ExitCode {
     let waiting = Waiting {
@@ -30,5 +43,121 @@ pub fn bar() -> ExitCode {
         json!({"text": format!("{word} {all}"), "alt": format!("{word}\n{all}"),
             "class": "waiting", "tooltip": tooltip.join("\n")})
     );
+    ExitCode::SUCCESS
+}
+
+fn marked(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn page() {
+    if let Err(error) = run::detach("solanum-settings", &["open", "updates"]) {
+        log::warn(format_args!("the Updates page can't be opened: {error}"));
+    }
+}
+
+fn restarting() {
+    let args = ["confirm", "Restart", "systemctl", "reboot"];
+    if run::detach("solanum-launcher", &args).is_err() {
+        page();
+    }
+}
+
+fn restart_notice(bus: &Bus) {
+    let restart = restart::read(me());
+    if !restart.needed() || later::waits(&restart.why) {
+        return;
+    }
+    let hint = t(
+        "Save your work, then click to restart. Close this to be asked again tomorrow.",
+        &[],
+    );
+    let body = format!("{} {hint}", marked(&restart.why.join(" ")));
+    let notice = Notice::new(APP, &t("Restart to finish updating", &[]), &body)
+        .action("default", &t("Restart", &[]))
+        .seconds(0);
+    match Dunst::new(bus).ask(&notice, WAIT) {
+        Ok(Answer::Clicked(_)) => restarting(),
+        Ok(Answer::Closed) => {
+            if let Err(error) = later::write(&restart.why) {
+                log::warn(format_args!("that you said later can't be kept: {error}"));
+            }
+        }
+        Ok(Answer::Waited) => {}
+        Err(error) => log::warn(format_args!("the restart notice can't be shown: {error}")),
+    }
+}
+
+fn keep(path: PathBuf, text: &str) -> io::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    files::install(&path, text.as_bytes(), 0o600)
+}
+
+fn kept(done: io::Result<()>) {
+    if let Err(error) = done {
+        log::warn(format_args!("the firmware notice can't be noted: {error}"));
+    }
+}
+
+fn firmware_notice(bus: &Bus) {
+    let checked = paths::runtime().join("updates/firmware-checked");
+    let today = time::date(time::now());
+    let done = fs::read_to_string(&checked).is_ok_and(|day| day == today);
+    if done || !firmware::here() || allowed::metered() {
+        return;
+    }
+    let waiting = match firmware::waiting() {
+        Ok(waiting) => waiting,
+        Err(why) => return log::warn(format_args!("fwupd can't say what waits: {why}")),
+    };
+    kept(keep(checked, &today));
+    let seen = later::folder().join("firmware-seen");
+    let known = fs::read_to_string(&seen).unwrap_or_default();
+    let all: Vec<String> = waiting
+        .iter()
+        .map(|one| format!("{} {}", one.name, one.to))
+        .collect();
+    if all.iter().all(|one| known.lines().any(|line| line == one)) {
+        return;
+    }
+    let mut body = format!(
+        "{}\n{}",
+        marked(&all.join("\n")),
+        t("Click to see it.", &[])
+    );
+    if firmware::tpm_unlocks() {
+        let words = "The TPM may refuse after the update: have the disk password or the recovery key ready.";
+        body = format!("{body}\n{}", t(words, &[]));
+    }
+    let notice = Notice::new(APP, &t("New firmware waits", &[]), &body)
+        .action("default", &t("See it", &[]))
+        .seconds(0);
+    match Dunst::new(bus).ask(&notice, WAIT) {
+        Ok(answer) => {
+            kept(keep(seen, &format!("{}\n", all.join("\n"))));
+            if matches!(answer, Answer::Clicked(_)) {
+                page();
+            }
+        }
+        Err(error) => log::warn(format_args!("the firmware notice can't be shown: {error}")),
+    }
+}
+
+pub fn notice() -> ExitCode {
+    let bus = match Bus::session() {
+        Ok(bus) => bus,
+        Err(error) => {
+            log::error(format_args!("the session bus can't be reached: {error}"));
+            return ExitCode::FAILURE;
+        }
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| restart_notice(&bus));
+        scope.spawn(|| firmware_notice(&bus));
+    });
     ExitCode::SUCCESS
 }
