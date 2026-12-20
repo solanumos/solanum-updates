@@ -5,8 +5,8 @@ use solanum_common::events::{self, Kind};
 use solanum_common::words::t;
 use updates_model::{allowed, system};
 
-use crate::lists;
 use crate::work::{self, Trouble, changed, say};
+use crate::{lists, needed};
 
 const LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
 const FINISHING: Duration = Duration::from_secs(30 * 60);
@@ -52,6 +52,14 @@ fn planned(whole: bool) -> Result<bool, Trouble> {
             false => say(Kind::Skip, &t("Nothing waits in the lists apt has", &[])),
         }
         return Ok(false);
+    }
+    let lost = needed::lost(&planned.removed)?;
+    if !lost.is_empty() {
+        return Err(t(
+            "This update would remove %s, which this computer needs, so nothing was updated. apt-get -s full-upgrade shows why",
+            &[&lost.join(", ")],
+        )
+        .into());
     }
     let (debian, solanum) = (planned.debian.len(), planned.solanum.len());
     say(
