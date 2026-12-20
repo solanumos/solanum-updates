@@ -13,6 +13,12 @@ pub struct Planned {
     pub removed: Vec<String>,
 }
 
+impl Planned {
+    pub fn count(&self) -> usize {
+        self.debian.len() + self.solanum.len()
+    }
+}
+
 pub fn bare(name: &str) -> &str {
     name.split_once(':').map_or(name, |(bare, _)| bare)
 }

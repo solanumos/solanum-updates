@@ -3,7 +3,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use solanum_common::events::{self, Ending, Event, Kind};
+use solanum_common::events::{self, Ending, Event, Events, Kind};
 use solanum_common::lock::{self, Busy, Held};
 use solanum_common::privilege::FAILED;
 use solanum_common::run::Limit;
@@ -14,11 +14,19 @@ pub type Done = Result<(), Box<dyn Error>>;
 const LIMIT: u64 = 120;
 const WAITING: Duration = Duration::from_secs(10 * 60);
 const PAUSE: Duration = Duration::from_secs(2);
+const UNASKED: [&str; 5] = [
+    "LC_ALL=C.UTF-8",
+    "LANGUAGE=",
+    "DEBIAN_FRONTEND=noninteractive",
+    "NEEDRESTART_SUSPEND=1",
+    "APT_LISTCHANGES_FRONTEND=none",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Trouble {
     Stopped,
     Told,
+    Over,
     Failed(String),
 }
 
@@ -32,7 +40,7 @@ impl From<Trouble> for Box<dyn Error> {
     fn from(trouble: Trouble) -> Box<dyn Error> {
         match trouble {
             Trouble::Failed(why) => why.into(),
-            Trouble::Told => Box::new(Ending {
+            Trouble::Told | Trouble::Over => Box::new(Ending {
                 code: Some(FAILED),
                 ..Ending::default()
             }),
@@ -46,6 +54,22 @@ impl From<Trouble> for Box<dyn Error> {
 
 pub fn say(kind: Kind, text: &str) {
     events::send(&Event::new(kind, text));
+}
+
+pub fn changed(command: &[&str], limit: Duration) -> bool {
+    let _changing = events::hold();
+    let mut args = UNASKED.to_vec();
+    args.extend(command);
+    let done = Events::spawn("env", &args, limit).map(|mut started| {
+        started.by_ref().for_each(|event| events::send(&event));
+        started.end()
+    });
+    done.is_ok_and(|ending| ending.ok())
+}
+
+pub fn stopped() -> Trouble {
+    say(Kind::Skip, &t("Stopped, nothing was updated", &[]));
+    Trouble::Stopped
 }
 
 pub fn hold() -> Result<Held, Trouble> {
@@ -67,7 +91,7 @@ pub fn hold() -> Result<Held, Trouble> {
             say(Kind::Busy, &t("Waiting for %s to finish", &[&holder]));
         }
         if events::stopped() {
-            return Err(Trouble::Stopped);
+            return Err(stopped());
         }
         if started.elapsed() >= WAITING {
             let long = "%s went on for 10 minutes, so nothing changed: try again once it ends";

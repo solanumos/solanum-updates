@@ -1,19 +1,31 @@
 mod lists;
 mod mirror;
+mod packages;
+mod run;
 mod switches;
 mod work;
 
 use std::process::ExitCode;
+use std::time::Duration;
 
 use solanum_common::privilege::Helper;
 use solanum_common::words::{self, t};
 use updates_model::mirror::PATTERN;
 
+const LONGEST: Duration = Duration::from_secs(9 * 60 * 60);
 const CLOCK: &str = "any|([01][0-9]|2[0-3]):[0-5][0-9]";
 
 fn main() -> ExitCode {
     words::start("solanum-updates");
     Helper::new("updates")
+        .verb("system", "", run::only_system)
+        .within(LONGEST)
+        .action("run")
+        .kept()
+        .describe(
+            &t("Update this computer", &[]),
+            &t("Updating this computer needs an administrator", &[]),
+        )
         .verb("auto", "on|off", switches::auto)
         .describe(
             &t("Turn automatic updates on or off", &[]),
