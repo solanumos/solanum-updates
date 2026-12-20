@@ -10,7 +10,7 @@ use solanum_common::words::t;
 use updates_model::history::{History, Run};
 use updates_model::restart::{self, Restart};
 use updates_model::waiting::{Part, Waiting};
-use updates_model::{apps, firmware, system, time};
+use updates_model::{apps, firmware, news, system, time};
 
 use crate::act;
 use crate::show::{self, me};
@@ -144,6 +144,16 @@ fn open_run(screen: &mut Screen, run: &Run) {
             .on_change(move |_, screen| go_back(screen, point)),
         );
     }
+    let found = news::of(run);
+    if found.iter().any(|one| !one.entries.is_empty()) {
+        let lines: Vec<String> = found.iter().flat_map(|one| one.lines()).collect();
+        let title = t("What it changed in Solanum", &[]);
+        rows.push(
+            Row::button(&title, &t("Read", &[])).on_change(move |_, screen| {
+                let _ = screen.view(&title, &lines);
+            }),
+        );
+    }
     let packages = run.packages.iter();
     rows.extend(packages.map(|one| Row::note(&one.name, &one.changed())));
     let page = Page::new(&show::heading(run));
@@ -169,6 +179,16 @@ fn open_history(look: &Look, screen: &mut Screen) {
     }
     let page = Page::new(&t("Update history", &[]));
     show(screen, page.fill(move || rows.clone()));
+}
+
+fn open_notes(look: &Look, screen: &mut Screen) {
+    let notes = look.seen().history.as_ref().and_then(show::notes_lines);
+    match notes {
+        Some((title, lines)) => {
+            let _ = screen.view(&title, &lines);
+        }
+        None => screen.notice(&t("No update has changed Solanum yet", &[])),
+    }
 }
 
 fn restart_now(screen: &mut Screen, words: &str) {
@@ -227,11 +247,15 @@ fn rows(look: &Look) -> Vec<Row> {
     let last = last.map_or(String::new(), |run| {
         t("Last updated %s", &[&time::when(run.at)])
     });
-    let past = look.clone();
+    let (past, notes) = (look.clone(), look.clone());
     rows.push(
         Row::button(&t("Update history", &[]), &t("Open", &[]))
             .help(&last)
             .on_change(move |_, screen| open_history(&past, screen)),
+    );
+    rows.push(
+        Row::button(&t("What the last update changed", &[]), &t("Read", &[]))
+            .on_change(move |_, screen| open_notes(&notes, screen)),
     );
     rows
 }
