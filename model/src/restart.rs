@@ -9,6 +9,8 @@ use crate::{kernels, programs};
 const TOOL: &str = "/usr/sbin/needrestart";
 const REQUIRED: &str = "/run/reboot-required";
 const PACKAGES: &str = "/run/reboot-required.pkgs";
+const NVIDIA: &str = "/sys/module/nvidia/version";
+const DRIVER: &str = "nvidia-driver";
 const LIMIT: u64 = 60;
 const SAME_VERSION: u32 = 2;
 const NEWER_VERSION: u32 = 3;
@@ -28,6 +30,7 @@ struct Facts {
     asked: Asked,
     required: bool,
     packages: Vec<String>,
+    driver: bool,
     running: String,
     newest: String,
 }
@@ -64,6 +67,19 @@ fn ask() -> Asked {
     }
 }
 
+fn new_driver() -> bool {
+    let loaded = fs::read_to_string(NVIDIA).unwrap_or_default();
+    let loaded = loaded.trim();
+    if loaded.is_empty() {
+        return false;
+    }
+    let args = ["-W", "-f", "${Version}", DRIVER];
+    let asked = Limit::secs(LIMIT).english().capture("dpkg-query", &args);
+    let there = asked.map_or(String::new(), |output| output.text());
+    let there = there.trim();
+    !there.is_empty() && there != loaded && !there.starts_with(&format!("{loaded}-"))
+}
+
 fn facts() -> Facts {
     let running = kernels::running();
     let required = Path::new(REQUIRED).exists();
@@ -75,6 +91,7 @@ fn facts() -> Facts {
         asked: ask(),
         required,
         packages: packages.lines().map(str::to_string).collect(),
+        driver: new_driver(),
         newest: kernels::newest(&running).unwrap_or_default(),
         running,
     }
@@ -128,6 +145,12 @@ impl Facts {
         if self.asked.microcode == OLD_MICROCODE {
             why.push(t(
                 "New microcode for the processor loads when you restart.",
+                &[],
+            ));
+        }
+        if self.driver {
+            why.push(t(
+                "NVIDIA's new driver works only once you restart, so restart before you log out.",
                 &[],
             ));
         }
