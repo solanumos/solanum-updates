@@ -7,19 +7,22 @@ use solanum_common::privilege::Root;
 use solanum_common::status::Status;
 use solanum_common::tui::{self, Page, Row, Screen};
 use solanum_common::words::t;
+use updates_model::history::{History, Run};
 use updates_model::restart::{self, Restart};
 use updates_model::waiting::{Part, Waiting};
-use updates_model::{apps, firmware, system};
+use updates_model::{apps, firmware, system, time};
 
 use crate::act;
 use crate::show::{self, me};
 
 const TICK: Duration = Duration::from_millis(400);
+const BACK: &str = r#"solanum-restore back "$1"; printf '\n%s ' "$2"; read -r _"#;
 
 #[derive(Default)]
 struct Seen {
     waiting: Waiting,
     restart: Restart,
+    history: Option<History>,
     looks: u64,
 }
 
@@ -64,6 +67,7 @@ impl Look {
             seen.waiting.firmware = Some(read);
         });
         self.read(at, || restart::read(me()), |seen, read| seen.restart = read);
+        self.read(at, History::read, |seen, read| seen.history = Some(read));
     }
 }
 
@@ -114,6 +118,57 @@ fn open_part(look: &Look, screen: &mut Screen, part: Part) {
     let look = look.clone();
     let page = Page::new(&part.label()).every(TICK);
     show(screen, page.fill(move || part_rows(&look, part)));
+}
+
+fn go_back(screen: &mut Screen, point: u32) {
+    let mut command = Command::new("sh");
+    let close = t("Press Enter to go back to the page", &[]);
+    command.args(["-c", BACK, "sh", &point.to_string(), &close]);
+    if let Err(error) = screen.hand(&mut command) {
+        screen.notice(&t("solanum-restore can't start: %s", &[&error]));
+    }
+}
+
+fn open_run(screen: &mut Screen, run: &Run) {
+    let mut rows = Vec::new();
+    if let Some(point) = run.point {
+        rows.push(
+            Row::button(
+                &t("Go back to before this update", &[]),
+                &t("Restore point %d", &[&point]),
+            )
+            .help(&t(
+                "solanum-restore shows what would change, and asks first",
+                &[],
+            ))
+            .on_change(move |_, screen| go_back(screen, point)),
+        );
+    }
+    let packages = run.packages.iter();
+    rows.extend(packages.map(|one| Row::note(&one.name, &one.changed())));
+    let page = Page::new(&show::heading(run));
+    show(screen, page.fill(move || rows.clone()));
+}
+
+fn open_history(look: &Look, screen: &mut Screen) {
+    let mut rows = Vec::new();
+    if let Some(history) = &look.seen().history {
+        if let Some(why) = history.problems.first() {
+            screen.notice(why);
+        }
+        for run in &history.runs {
+            let label = format!("{}: {}", show::heading(run), run.summary());
+            let run = run.clone();
+            let row = Row::button(&label, &t("Open", &[]));
+            rows.push(row.on_change(move |_, screen| open_run(screen, &run)));
+        }
+    }
+    if rows.is_empty() {
+        let none = "Nothing was installed, updated or removed yet";
+        rows.push(Row::note(&t(none, &[]), ""));
+    }
+    let page = Page::new(&t("Update history", &[]));
+    show(screen, page.fill(move || rows.clone()));
 }
 
 fn restart_now(screen: &mut Screen, words: &str) {
@@ -168,6 +223,16 @@ fn rows(look: &Look) -> Vec<Row> {
             .on_change(move |_, screen| update(&again, screen, "all", &title)),
     );
     rows.extend(Part::ALL.map(|part| part_row(look, &seen, part)));
+    let last = seen.history.as_ref().and_then(show::last);
+    let last = last.map_or(String::new(), |run| {
+        t("Last updated %s", &[&time::when(run.at)])
+    });
+    let past = look.clone();
+    rows.push(
+        Row::button(&t("Update history", &[]), &t("Open", &[]))
+            .help(&last)
+            .on_change(move |_, screen| open_history(&past, screen)),
+    );
     rows
 }
 
