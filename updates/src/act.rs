@@ -1,11 +1,14 @@
 use std::io::{self, BufRead, IsTerminal, Write};
-use std::process::ExitCode;
+use std::os::unix::process::CommandExt;
+use std::process::{Command, ExitCode};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use solanum_common::events::{self, Ending, Event, Events, Kind};
 use solanum_common::privilege::{self, DISMISSED, NOT_ALLOWED, Root};
 use solanum_common::words::t;
+use updates_model::history::History;
+use updates_model::time;
 
 const LIMIT: Duration = Duration::from_secs(10 * 60 * 60);
 const TICK: Duration = Duration::from_millis(200);
@@ -142,6 +145,40 @@ fn told(mut started: Events) -> Option<(Ending, bool)> {
         }
     }
     Some((started.end(), plain.whole))
+}
+
+pub fn back(date: &str, relayed: bool) -> ExitCode {
+    let history = History::read();
+    let point = history
+        .runs
+        .iter()
+        .find(|run| time::stamp(run.at) == date)
+        .and_then(|run| run.point);
+    let Some(point) = point else {
+        let why = t(
+            "No update of %s has a restore point to go back to",
+            &[&date],
+        );
+        if relayed {
+            events::send(&Event::new(Kind::Fail, &why));
+        } else {
+            eprintln!("solanum-updates: {why}");
+        }
+        return ExitCode::FAILURE;
+    };
+    let mut command = Command::new("solanum-restore");
+    command.args(["back", &point.to_string()]);
+    if relayed {
+        command.arg("--events");
+    }
+    let error = command.exec();
+    let why = t("solanum-restore can't start: %s", &[&error]);
+    if relayed {
+        events::send(&Event::new(Kind::Fail, &why));
+    } else {
+        eprintln!("solanum-updates: {why}");
+    }
+    ExitCode::FAILURE
 }
 
 pub fn update(part: &str, relayed: bool) -> ExitCode {

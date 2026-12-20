@@ -19,6 +19,8 @@ const USAGE: &str = "usage: solanum-updates [--tui]
                                     update everything but the firmware, or one part
        solanum-updates history [--json]
                                     what was installed, updated and removed, and when
+       solanum-updates back DATE [--events]
+                                    go back to the restore point taken before that update
        solanum-updates notes [--json]
                                     what the last update of Solanum changed
        solanum-updates restart [--json|later]
@@ -134,6 +136,7 @@ fn main() -> ExitCode {
     match words[..] {
         ["run"] => act::update("all", relayed),
         ["run", part @ ("system" | "apps" | "firmware")] => act::update(part, relayed),
+        ["back", date] => act::back(date, relayed),
         [verb @ ("auto" | "time" | "pause" | "mirror"), value] => change(verb, value, relayed),
         _ if relayed => usage(),
         [] => none(),
