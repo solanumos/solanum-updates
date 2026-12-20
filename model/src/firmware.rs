@@ -13,6 +13,12 @@ const LIMIT: u64 = 120;
 const MOST: usize = 4 << 20;
 const CRYPTTAB: &str = "/etc/crypttab";
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Found {
+    pub waiting: Vec<Pending>,
+    pub restart: bool,
+}
+
 pub fn here() -> bool {
     there(FWUPDMGR)
 }
@@ -22,23 +28,34 @@ fn word(value: &Value, key: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn read(text: &str) -> Option<Vec<Pending>> {
-    let found: Value = serde_json::from_str(text).ok()?;
-    let devices = found["Devices"].as_array()?;
-    let waiting = devices
-        .iter()
-        .filter(|device| device["Releases"][0].is_object())
-        .map(|device| Pending {
-            name: word(device, "Name"),
-            from: word(device, "Version"),
-            to: word(&device["Releases"][0], "Version"),
-        });
-    Some(waiting.collect())
+fn restarts(device: &Value) -> bool {
+    let flags = device["Flags"].as_array().into_iter().flatten();
+    flags
+        .filter_map(Value::as_str)
+        .any(|flag| flag == "needs-reboot" || flag == "needs-shutdown")
 }
 
-pub fn waiting() -> Result<Vec<Pending>, String> {
+fn read(text: &str) -> Option<Found> {
+    let found: Value = serde_json::from_str(text).ok()?;
+    let devices = found["Devices"].as_array()?;
+    let mut found = Found::default();
+    for device in devices {
+        let release = &device["Releases"][0];
+        if release.is_object() {
+            found.restart |= restarts(device);
+            found.waiting.push(Pending {
+                name: word(device, "Name"),
+                from: word(device, "Version"),
+                to: word(release, "Version"),
+            });
+        }
+    }
+    Some(found)
+}
+
+pub fn found() -> Result<Found, String> {
     if !here() {
-        return Ok(Vec::new());
+        return Ok(Found::default());
     }
     let output = Limit::secs(LIMIT)
         .most(MOST)
@@ -46,13 +63,17 @@ pub fn waiting() -> Result<Vec<Pending>, String> {
         .capture(FWUPDMGR, &["get-updates", "--json"])
         .map_err(|error| t("fwupdmgr can't start: %s", &[&error]))?;
     if output.code == Some(NOTHING) {
-        return Ok(Vec::new());
+        return Ok(Found::default());
     }
     let found = output.ok().then(|| read(&output.text())).flatten();
     found.ok_or_else(|| match output.errors().trim() {
         "" => t("fwupdmgr didn't say what waits", &[]),
         why => why.to_string(),
     })
+}
+
+pub fn waiting() -> Result<Vec<Pending>, String> {
+    found().map(|found| found.waiting)
 }
 
 pub fn tpm_unlocks() -> bool {
