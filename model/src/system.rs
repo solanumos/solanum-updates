@@ -52,8 +52,12 @@ fn read(text: &str) -> Planned {
             }
         }
     }
-    planned.debian.sort_by(|a, b| a.name.cmp(&b.name));
-    planned.solanum.sort_by(|a, b| a.name.cmp(&b.name));
+    for part in [&mut planned.debian, &mut planned.solanum] {
+        part.sort_by(|a, b| a.name.cmp(&b.name));
+        part.dedup();
+    }
+    planned.removed.sort();
+    planned.removed.dedup();
     planned
 }
 
