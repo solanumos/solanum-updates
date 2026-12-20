@@ -1,11 +1,11 @@
 use std::env;
 
-use solanum_common::events::{self, Event, Kind};
+use solanum_common::events::{self, Kind};
 use solanum_common::privilege::Call;
 use solanum_common::words::t;
 use updates_model::restart;
 
-use crate::work::{Done, Trouble, awake, say};
+use crate::work::{Done, Trouble, awake, ended_early, result, say};
 use crate::{apps, firmware, packages};
 
 const CALLER: &str = "PKEXEC_UID";
@@ -18,12 +18,6 @@ fn told(done: Result<(), Trouble>) -> Result<(), Trouble> {
         }
         done => done,
     }
-}
-
-fn result(words: &str, why: &[String], status: &str) {
-    let mut items: Vec<&str> = why.iter().map(String::as_str).collect();
-    items.push(status);
-    events::send(&Event::new(Kind::Result, words).with(&items));
 }
 
 fn ended(done: &[Result<(), Trouble>], uid: u32) -> Done {
@@ -43,7 +37,7 @@ fn ended(done: &[Result<(), Trouble>], uid: u32) -> Done {
         }
     }
     match stopped {
-        true => Err(Trouble::Stopped.into()),
+        true => ended_early(),
         false => Ok(()),
     }
 }
@@ -97,6 +91,7 @@ pub fn only_firmware(_: &Call) -> Done {
             result(&t("The firmware wasn't updated", &[]), &[], "FAIL");
             return Err(Trouble::Told.into());
         }
+        Err(Trouble::Stopped) => return ended_early(),
         Err(trouble) => return Err(trouble.into()),
     };
     let words = match restart {

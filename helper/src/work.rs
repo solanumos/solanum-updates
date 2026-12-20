@@ -63,6 +63,12 @@ pub fn say(kind: Kind, text: &str) {
     events::send(&Event::new(kind, text));
 }
 
+pub fn result(words: &str, why: &[String], status: &str) {
+    let mut items: Vec<&str> = why.iter().map(String::as_str).collect();
+    items.push(status);
+    events::send(&Event::new(Kind::Result, words).with(&items));
+}
+
 pub fn changed(command: &[&str], limit: Duration) -> bool {
     let _changing = events::hold();
     let mut args = UNASKED.to_vec();
@@ -75,8 +81,15 @@ pub fn changed(command: &[&str], limit: Duration) -> bool {
 }
 
 pub fn stopped() -> Trouble {
-    say(Kind::Skip, &t("Stopped, nothing was updated", &[]));
+    result(&t("Stopped, nothing was updated", &[]), &[], "NOT RUN");
     Trouble::Stopped
+}
+
+pub fn ended_early() -> Done {
+    match events::stopped() {
+        true => Err(Trouble::Stopped.into()),
+        false => Ok(()),
+    }
 }
 
 pub fn choose(question: &str, items: &[&str]) -> Result<String, Trouble> {

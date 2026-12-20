@@ -32,6 +32,7 @@ fn code(ending: &Ending) -> ExitCode {
 struct Plain {
     live: bool,
     moving: bool,
+    whole: bool,
 }
 
 impl Plain {
@@ -57,6 +58,10 @@ impl Plain {
                 self.moving = true;
             }
             Kind::Progress => {}
+            Kind::Result => {
+                self.whole &= event.items.last().is_some_and(|word| word == "PASS");
+                self.line(&event.text, false);
+            }
             Kind::Warn | Kind::Fail => self.line(&event.text, true),
             _ => self.line(&event.text, false),
         }
@@ -82,10 +87,11 @@ impl Plain {
     }
 }
 
-fn told(mut started: Events) -> Ending {
+fn told(mut started: Events) -> (Ending, bool) {
     let mut plain = Plain {
         live: io::stdout().is_terminal(),
         moving: false,
+        whole: true,
     };
     while let Some(event) = started.next() {
         match event.kind.asks() {
@@ -93,7 +99,7 @@ fn told(mut started: Events) -> Ending {
             false => plain.heard(&event),
         }
     }
-    started.end()
+    (started.end(), plain.whole)
 }
 
 pub fn act(root: Root, relayed: bool) -> ExitCode {
@@ -110,7 +116,7 @@ pub fn act(root: Root, relayed: bool) -> ExitCode {
             Err(ending) => code(&ending),
         };
     }
-    let ending = told(started);
+    let (ending, whole) = told(started);
     match ending.code {
         Some(DISMISSED | NOT_ALLOWED) => {
             let no = "No administrator allowed it, so nothing changed";
@@ -121,5 +127,8 @@ pub fn act(root: Root, relayed: bool) -> ExitCode {
         }
         _ => {}
     }
-    code(&ending)
+    match ending.ok() && !whole {
+        true => ExitCode::FAILURE,
+        false => code(&ending),
+    }
 }
