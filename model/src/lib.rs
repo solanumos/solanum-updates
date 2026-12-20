@@ -6,6 +6,7 @@ pub mod allowed;
 pub mod apps;
 pub mod aptlog;
 pub mod firmware;
+pub mod flatpaklog;
 pub mod history;
 pub mod later;
 pub mod pause;

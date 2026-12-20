@@ -17,6 +17,8 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 
+const DAY: i64 = 24 * 60 * 60;
+
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -55,6 +57,20 @@ pub fn parse(text: &str) -> Option<i64> {
     parts.tm_isdst = -1;
     let seconds = unsafe { libc::mktime(&mut parts) };
     (seconds != -1).then_some(seconds)
+}
+
+pub fn recent(text: &str, now: i64) -> Option<i64> {
+    if text.contains('-') {
+        return parse(text);
+    }
+    let mut words = text.split_whitespace();
+    let (month, day, clock) = (words.next()?, words.next()?, words.next()?);
+    let month = 1 + MONTHS.iter().position(|name| name.starts_with(month))?;
+    let year = local(now).tm_year + 1900;
+    let in_year = |year: i32| parse(&format!("{year}-{month}-{day} {clock}"));
+    in_year(year)
+        .filter(|at| *at <= now + DAY)
+        .or_else(|| in_year(year - 1))
 }
 
 pub fn stamp(at: i64) -> String {
