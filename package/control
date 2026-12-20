@@ -1,0 +1,14 @@
+Package: solanum-updates
+Architecture: any
+Maintainer: Ahmadlolbit <ahmadyassin714@gmail.com>
+Depends: ${shlibs:Depends}, solanum-repository, unattended-upgrades, needrestart, pkexec
+Recommends: solanum-restore, solanum-settings, solanum-launcher, solanum-notifications, flatpak, fwupd
+Section: admin
+Priority: optional
+Homepage: https://github.com/solanumos/solanum-updates
+Description: Updates for Debian, Solanum, your apps and the firmware
+ Updates them in one run, with a restore point before it, refusing one that
+ would remove what the desktop needs; keeps the history, with the way back to
+ before each update; installs Debian's security fixes, Solanum's packages and
+ Flatpak apps by itself, at a time you choose or not while paused; and says
+ when a restart would finish an update, and why.
