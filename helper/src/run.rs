@@ -5,7 +5,7 @@ use solanum_common::privilege::Call;
 use solanum_common::words::t;
 use updates_model::restart;
 
-use crate::work::{Done, Trouble, awake, ended_early, result, say};
+use crate::work::{Done, Trouble, awake, result, say};
 use crate::{apps, firmware, packages};
 
 const CALLER: &str = "PKEXEC_UID";
@@ -27,17 +27,18 @@ fn ended(done: &[Result<(), Trouble>], uid: u32) -> Done {
         return Err(Trouble::Told.into());
     }
     let stopped = done.contains(&Err(Trouble::Stopped));
+    let early = stopped || done.contains(&Err(Trouble::Declined));
     let restart = restart::read(uid);
     match restart.words() {
         Some(words) => result(&words, &restart.why, "PASS"),
-        None if stopped => {}
+        None if early => {}
         None => {
             let words = t("Everything that was updated is in use", &[]);
             result(&words, &[], "PASS");
         }
     }
     match stopped {
-        true => ended_early(),
+        true => Err(Trouble::Stopped.into()),
         false => Ok(()),
     }
 }
@@ -64,7 +65,7 @@ pub fn all(call: &Call) -> Done {
     let _awake = awake();
     let system = system(call);
     let apps = match system {
-        Err(Trouble::Stopped | Trouble::Over) => Ok(()),
+        Err(Trouble::Declined | Trouble::Stopped | Trouble::Over) => Ok(()),
         _ if events::stopped() => {
             say(Kind::Skip, &t("Stopped, so the apps wait", &[]));
             Err(Trouble::Stopped)
@@ -96,7 +97,7 @@ pub fn only_firmware(_: &Call) -> Done {
             result(&t("The firmware wasn't updated", &[]), &[], "FAIL");
             return Err(Trouble::Told.into());
         }
-        Err(Trouble::Stopped) => return ended_early(),
+        Err(Trouble::Declined) => return Ok(()),
         Err(trouble) => return Err(trouble.into()),
     };
     let words = match restart {

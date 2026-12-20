@@ -31,6 +31,7 @@ const HELD_OFF: &str = "sleep:shutdown:handle-lid-switch";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Trouble {
+    Declined,
     Stopped,
     Told,
     Over,
@@ -51,7 +52,7 @@ impl From<Trouble> for Box<dyn Error> {
                 code: Some(FAILED),
                 ..Ending::default()
             }),
-            Trouble::Stopped => Box::new(Ending {
+            Trouble::Declined | Trouble::Stopped => Box::new(Ending {
                 stopped: true,
                 ..Ending::default()
             }),
@@ -85,13 +86,6 @@ pub fn stopped() -> Trouble {
     Trouble::Stopped
 }
 
-pub fn ended_early() -> Done {
-    match events::stopped() {
-        true => Err(Trouble::Stopped.into()),
-        false => Ok(()),
-    }
-}
-
 pub fn choose(question: &str, items: &[&str]) -> Result<String, Trouble> {
     match events::ask(&Event::new(Kind::Choose, question).with(items)) {
         Answer::Given(item) => Ok(item),
@@ -101,10 +95,11 @@ pub fn choose(question: &str, items: &[&str]) -> Result<String, Trouble> {
 
 pub fn agreed(question: &str, yes: &str) -> Result<(), Trouble> {
     let stop = t("Stop", &[]);
-    match choose(question, &[yes, &stop])? == yes {
-        true => Ok(()),
-        false => Err(stopped()),
+    if choose(question, &[yes, &stop])? == yes {
+        return Ok(());
     }
+    stopped();
+    Err(Trouble::Declined)
 }
 
 pub fn awake() -> Option<OwnedFd> {
