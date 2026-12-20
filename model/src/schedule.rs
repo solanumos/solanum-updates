@@ -28,7 +28,7 @@ pub fn path(timer: &str) -> PathBuf {
 }
 
 pub fn text(time: &str) -> String {
-    format!("[Timer]\nOnCalendar=\n{DAILY}{time}\nRandomizedDelaySec=15m\n")
+    format!("[Timer]\nOnCalendar=\n{DAILY}{time}\nRandomizedDelaySec=15m\nPersistent=true\n")
 }
 
 pub fn time() -> Option<String> {
