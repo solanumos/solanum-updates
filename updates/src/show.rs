@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use solanum_common::lock;
 use solanum_common::words::t;
 use updates_model::history::{History, Run, What};
+use updates_model::news::{self, News};
 use updates_model::restart::{self, Restart};
 use updates_model::waiting::{Part, Waiting};
 use updates_model::{Pending, firmware, later, pause, schedule, time};
@@ -163,4 +164,49 @@ pub fn history_json() -> ExitCode {
         })
         .collect();
     print(&json!({"runs": runs, "problems": history.problems}))
+}
+
+pub fn notes_lines(history: &History) -> Option<(String, Vec<String>)> {
+    let (run, found) = news::last(history)?;
+    let mut lines = Vec::new();
+    for one in &found {
+        if !lines.is_empty() {
+            lines.push(String::new());
+        }
+        lines.extend(one.lines());
+    }
+    let title = t("What the update of %s changed", &[&time::date(run.at)]);
+    Some((title, lines))
+}
+
+pub fn notes() -> ExitCode {
+    match notes_lines(&History::read()) {
+        Some((title, lines)) => {
+            println!("{title}");
+            lines.iter().for_each(|line| println!("{line}"));
+        }
+        None => println!("{}", t("No update has changed Solanum yet", &[])),
+    }
+    ExitCode::SUCCESS
+}
+
+fn entries(news: &News) -> Value {
+    let entries: Vec<Value> = news
+        .entries
+        .iter()
+        .map(|entry| json!({"version": entry.version, "date": entry.date, "lines": entry.lines}))
+        .collect();
+    json!({"packages": news.names, "from": news.from, "to": news.to, "entries": entries})
+}
+
+pub fn notes_json() -> ExitCode {
+    let history = History::read();
+    let shown = match news::last(&history) {
+        Some((run, found)) => {
+            let notes: Vec<Value> = found.iter().map(entries).collect();
+            json!({"date": time::stamp(run.at), "notes": notes})
+        }
+        None => json!({"date": null, "notes": []}),
+    };
+    print(&shown)
 }
