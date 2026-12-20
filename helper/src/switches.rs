@@ -38,9 +38,13 @@ fn keep(path: &Path, text: &str) -> io::Result<()> {
 
 fn drop(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
     }
+    if let Some(folder) = path.parent() {
+        let _ = fs::remove_dir(folder);
+    }
+    Ok(())
 }
 
 pub fn time(call: &Call) -> Done {
