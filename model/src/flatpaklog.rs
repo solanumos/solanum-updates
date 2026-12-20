@@ -71,7 +71,7 @@ pub fn read() -> (Vec<Run>, Option<String>) {
         .capture(FLATPAK, &["history", COLUMNS]);
     let why = match output {
         Ok(output) if output.ok() => return (parse(&output.text(), time::now()), None),
-        Ok(output) => output.errors().trim().to_string(),
+        Ok(output) => apps::complaint(&output.errors()),
         Err(error) => error.to_string(),
     };
     let problem = t("Flatpak's history can't be read: %s", &[&why]);

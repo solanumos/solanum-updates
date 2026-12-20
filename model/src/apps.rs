@@ -21,6 +21,12 @@ pub fn yours(home: &Path) -> bool {
         && fs::read_dir(apps).is_ok_and(|mut entries| entries.next().is_some())
 }
 
+pub fn complaint(errors: &str) -> String {
+    let last = errors.lines().map(str::trim).rfind(|line| !line.is_empty());
+    let last = last.unwrap_or_default();
+    last.strip_prefix("error: ").unwrap_or(last).to_string()
+}
+
 fn read(text: &str) -> Vec<Pending> {
     text.lines()
         .filter_map(|line| {
@@ -50,7 +56,7 @@ fn listed(cached: bool) -> Result<Vec<Pending>, String> {
     match output.ok() {
         true => Ok(read(&output.text())),
         false if output.timed_out => Err(t("flatpak took longer than two minutes", &[])),
-        false => Err(output.errors().trim().to_string()),
+        false => Err(complaint(&output.errors())),
     }
 }
 
