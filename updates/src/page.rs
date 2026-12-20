@@ -9,13 +9,15 @@ use solanum_common::tui::{self, Page, Row, Screen};
 use solanum_common::words::t;
 use updates_model::history::{History, Run};
 use updates_model::restart::{self, Restart};
+use updates_model::schedule::{self, ANY};
 use updates_model::waiting::{Part, Waiting};
-use updates_model::{apps, firmware, news, system, time};
+use updates_model::{apps, firmware, mirror, news, pause, system, time};
 
 use crate::act;
 use crate::show::{self, me};
 
 const TICK: Duration = Duration::from_millis(400);
+const TIMES: [&str; 5] = ["03:00", "06:00", "12:00", "18:00", "22:00"];
 const BACK: &str = r#"solanum-restore back "$1"; printf '\n%s ' "$2"; read -r _"#;
 
 #[derive(Default)]
@@ -23,6 +25,9 @@ struct Seen {
     waiting: Waiting,
     restart: Restart,
     history: Option<History>,
+    on: bool,
+    time: Option<String>,
+    mirror: Option<String>,
     looks: u64,
 }
 
@@ -48,6 +53,12 @@ impl Look {
                 keep(&mut seen, found);
             }
         });
+    }
+
+    fn settings(&self) {
+        let (on, time, mirror) = (schedule::on(), schedule::time(), mirror::now());
+        let mut seen = self.seen();
+        (seen.on, seen.time, seen.mirror) = (on, time, mirror);
     }
 
     fn again(&self) {
@@ -207,6 +218,70 @@ fn restart_now(screen: &mut Screen, words: &str) {
     }
 }
 
+fn set(look: &Look, screen: &mut Screen, verb: &str, value: &str) {
+    follow(screen, &t("Updates", &[]), act::switch(verb, value));
+    look.settings();
+}
+
+fn pairs(list: &[(String, String)]) -> Vec<(&str, &str)> {
+    list.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect()
+}
+
+fn times(now: &str) -> Vec<(String, String)> {
+    let mut all = vec![(ANY.to_string(), t("Any time", &[]))];
+    let same = |time: &str| (time.to_string(), time.to_string());
+    all.extend(TIMES.map(same));
+    if !all.iter().any(|(value, _)| value == now) {
+        all.push(same(now));
+    }
+    all
+}
+
+fn pauses() -> Vec<(String, String)> {
+    let mut all = vec![("off".to_string(), t("Off", &[]))];
+    all.push(("1".to_string(), t("A week", &[])));
+    all.extend((2..=pause::LONGEST).map(|weeks| (weeks.to_string(), t("%d weeks", &[&weeks]))));
+    all
+}
+
+fn switches(look: &Look, seen: &Seen) -> Vec<Row> {
+    let change = |verb: &'static str| {
+        let look = look.clone();
+        move |value: &str, screen: &mut Screen| set(&look, screen, verb, value)
+    };
+    let time = seen.time.as_deref().unwrap_or(ANY);
+    let paused = pause::read();
+    let weeks = paused.map_or("off".to_string(), |pause| pause.weeks.to_string());
+    let held = match paused {
+        Some(pause) => t("Paused until %s", &[&time::date(pause.until)]),
+        None => t("Updates you start yourself still run", &[]),
+    };
+    let mut rows = vec![
+        Row::toggle(&t("Update automatically", &[]), seen.on)
+            .help(&t(
+                "Debian's security fixes, Solanum and the apps, once a day, with a restore point before",
+                &[],
+            ))
+            .on_change({
+                let change = change("auto");
+                move |value, screen| change(if value == "yes" { "on" } else { "off" }, screen)
+            }),
+        Row::choice(&t("Install them at", &[]), &pairs(&times(time)), time)
+            .on_change(change("time")),
+        Row::choice(&t("Pause them", &[]), &pairs(&pauses()), &weeks)
+            .help(&held)
+            .on_change(change("pause")),
+    ];
+    if let Some(address) = &seen.mirror {
+        rows.push(
+            Row::text(&t("Debian mirror", &[]), address)
+                .help(&t("Where Debian's packages come from", &[]))
+                .on_change(change("mirror")),
+        );
+    }
+    rows
+}
+
 fn part_row(look: &Look, seen: &Seen, part: Part) -> Row {
     let state = show::state(&seen.waiting, part);
     match seen.waiting.part(part) {
@@ -257,11 +332,13 @@ fn rows(look: &Look) -> Vec<Row> {
         Row::button(&t("What the last update changed", &[]), &t("Read", &[]))
             .on_change(move |_, screen| open_notes(&notes, screen)),
     );
+    rows.extend(switches(look, &seen));
     rows
 }
 
 pub fn open() -> ExitCode {
     let look = Look::default();
+    look.settings();
     look.again();
     let (filled, pressed) = (look.clone(), look);
     let page = Page::new(&t("Updates", &[]))
