@@ -15,7 +15,9 @@ const USAGE: &str = "usage: solanum-updates [--tui]
        solanum-updates history [--json]
                                     what was installed, updated and removed, and when
        solanum-updates notes [--json]
-                                    what the last update of Solanum changed";
+                                    what the last update of Solanum changed
+       solanum-updates restart [--json|later]
+                                    whether a restart would finish an update, and why";
 
 pub fn usage() -> ExitCode {
     eprintln!("{}", t(USAGE, &[]));
@@ -50,6 +52,9 @@ fn main() -> ExitCode {
         ["history", "--json"] => show::history_json(),
         ["notes"] => show::notes(),
         ["notes", "--json"] => show::notes_json(),
+        ["restart"] => show::restart(),
+        ["restart", "--json"] => show::restart_json(),
+        ["restart", "later"] => show::restart_later(),
         _ => usage(),
     }
 }

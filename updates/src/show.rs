@@ -210,3 +210,24 @@ pub fn notes_json() -> ExitCode {
     };
     print(&shown)
 }
+
+pub fn restart() -> ExitCode {
+    let none = "No restart is needed: everything that was updated is in use";
+    let words = restart::read(me()).words();
+    println!("{}", words.unwrap_or_else(|| t(none, &[])));
+    ExitCode::SUCCESS
+}
+
+pub fn restart_json() -> ExitCode {
+    print(&restarts(&restart::read(me())))
+}
+
+pub fn restart_later() -> ExitCode {
+    match later::write(&restart::read(me()).why) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("solanum-updates: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
