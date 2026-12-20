@@ -1,0 +1,5 @@
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Keep-Downloaded-Packages "false";
+Unattended-Upgrade::Origins-Pattern:: "origin=Solanum";
+Unattended-Upgrade::MinimalSteps "false";
