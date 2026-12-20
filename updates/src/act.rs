@@ -13,6 +13,10 @@ pub fn run(part: &str) -> Root {
     root.verb(part, &[]).within(LIMIT)
 }
 
+pub fn switch(verb: &str, value: &str) -> Root {
+    privilege::root("updates").verb(verb, &[value])
+}
+
 pub fn start_failed(error: &io::Error) -> String {
     t("Can't start updates-helper: %s", &[error])
 }
