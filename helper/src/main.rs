@@ -2,9 +2,11 @@ mod lists;
 mod mirror;
 mod needed;
 mod packages;
+mod person;
 mod point;
 mod room;
 mod run;
+mod session;
 mod switches;
 mod work;
 

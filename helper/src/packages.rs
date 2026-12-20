@@ -2,10 +2,12 @@ use std::time::Duration;
 
 use solanum_common::apt::Run;
 use solanum_common::events::{self, Kind};
+use solanum_common::privilege::Caller;
 use solanum_common::words::t;
 use updates_model::system::{self, Planned};
 use updates_model::{allowed, restart};
 
+use crate::session::{self, Session};
 use crate::work::{self, Trouble, agreed, changed, say};
 use crate::{lists, needed, point, room};
 
@@ -85,13 +87,16 @@ fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trou
     Ok(Some(planned))
 }
 
-fn upgrade(point: Option<u32>) -> Result<(), Trouble> {
+fn upgrade(caller: &Caller, point: Option<u32>) -> Result<(), Trouble> {
+    let before = Session::read(caller);
     let run = Run::new().upgrade().within(LIMIT);
     let done = run.run(|event| events::send(&event), events::stopped);
-    match done {
-        Ok(()) => return Ok(()),
-        Err(ending) if ending.stopped => return Err(Trouble::Stopped),
-        Err(_) => {}
+    if done.as_ref().is_err_and(|ending| ending.stopped) {
+        return Err(Trouble::Stopped);
+    }
+    session::check(&before, caller, point)?;
+    if done.is_ok() {
+        return Ok(());
     }
     if let Some(point) = point {
         let back = "solanum-restore back %d goes back to before this update";
@@ -100,7 +105,7 @@ fn upgrade(point: Option<u32>) -> Result<(), Trouble> {
     Err(Trouble::Told)
 }
 
-pub fn update() -> Result<(), Trouble> {
+pub fn update(caller: &Caller) -> Result<(), Trouble> {
     let held = work::hold()?;
     here()?;
     finish();
@@ -111,14 +116,14 @@ pub fn update() -> Result<(), Trouble> {
     room::enough()?;
     if let Err(why) = point::ready() {
         say(Kind::Skip, &why);
-        return upgrade(None);
+        return upgrade(caller, None);
     }
     drop(held);
     let point = point::take(known.count())?;
     let _held = work::hold()?;
     here()?;
     match planned(Some(&known), whole)? {
-        Some(_) => upgrade(point),
+        Some(_) => upgrade(caller, point),
         None => Ok(()),
     }
 }

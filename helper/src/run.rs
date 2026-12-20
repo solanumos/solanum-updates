@@ -53,7 +53,7 @@ fn system(call: &Call) -> Result<(), Trouble> {
         unsafe { env::set_var(CALLER, call.caller.uid.to_string()) };
     }
     say(Kind::Rule, &t("Debian and Solanum", &[]));
-    told(packages::update())
+    told(packages::update(&call.caller))
 }
 
 pub fn only_system(call: &Call) -> Done {
