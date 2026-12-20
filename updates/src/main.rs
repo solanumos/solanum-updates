@@ -132,8 +132,8 @@ fn main() -> ExitCode {
         show::end_with_the_reader();
     }
     match words[..] {
-        ["run"] => act::act(act::run("all"), relayed),
-        ["run", part @ ("system" | "apps" | "firmware")] => act::act(act::run(part), relayed),
+        ["run"] => act::update("all", relayed),
+        ["run", part @ ("system" | "apps" | "firmware")] => act::update(part, relayed),
         [verb @ ("auto" | "time" | "pause" | "mirror"), value] => change(verb, value, relayed),
         _ if relayed => usage(),
         [] => none(),

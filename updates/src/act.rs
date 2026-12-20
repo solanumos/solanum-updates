@@ -1,5 +1,6 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use solanum_common::events::{self, Ending, Event, Events, Kind};
@@ -7,6 +8,22 @@ use solanum_common::privilege::{self, DISMISSED, NOT_ALLOWED, Root};
 use solanum_common::words::t;
 
 const LIMIT: Duration = Duration::from_secs(10 * 60 * 60);
+const TICK: Duration = Duration::from_millis(200);
+const INTERRUPTED: u8 = 130;
+
+static ASKED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn asked(_: libc::c_int) {
+    ASKED.store(true, Ordering::SeqCst);
+}
+
+fn catch(on: bool) {
+    let handler = match on {
+        true => asked as extern "C" fn(libc::c_int) as libc::sighandler_t,
+        false => libc::SIG_DFL,
+    };
+    unsafe { libc::signal(libc::SIGINT, handler) };
+}
 
 pub fn run(part: &str) -> Root {
     let root = privilege::root("updates").action("run");
@@ -80,7 +97,9 @@ impl Plain {
         print!("{} ", t("Type a number and press Enter:", &[]));
         let _ = io::stdout().flush();
         let mut line = String::new();
+        catch(false);
         let _ = io::stdin().lock().read_line(&mut line);
+        catch(true);
         let picked = line.trim().parse::<usize>().ok();
         let picked = picked.and_then(|at| event.items.get(at.checked_sub(1)?));
         match picked {
@@ -90,21 +109,46 @@ impl Plain {
             None => started.stop(),
         }
     }
+
+    fn interrupted(&mut self, spoke: bool) {
+        self.moving = self.live;
+        if spoke {
+            let words =
+                "Stopping. Packages being changed now are finished first, so leave the computer on";
+            self.line(&t(words, &[]), true);
+        }
+    }
 }
 
-fn told(mut started: Events) -> (Ending, bool) {
+fn told(mut started: Events) -> Option<(Ending, bool)> {
     let mut plain = Plain {
         live: io::stdout().is_terminal(),
         moving: false,
         whole: true,
     };
-    while let Some(event) = started.next() {
+    let mut spoke = false;
+    while !started.ended() {
+        if ASKED.load(Ordering::SeqCst) {
+            plain.interrupted(spoke);
+            return None;
+        }
+        let Some(event) = started.wait(TICK) else {
+            continue;
+        };
+        spoke = true;
         match event.kind.asks() {
             true => plain.asked(&event, &mut started),
             false => plain.heard(&event),
         }
     }
-    (started.end(), plain.whole)
+    Some((started.end(), plain.whole))
+}
+
+pub fn update(part: &str, relayed: bool) -> ExitCode {
+    if !relayed {
+        catch(true);
+    }
+    act(run(part), relayed)
 }
 
 pub fn act(root: Root, relayed: bool) -> ExitCode {
@@ -121,7 +165,9 @@ pub fn act(root: Root, relayed: bool) -> ExitCode {
             Err(ending) => code(&ending),
         };
     }
-    let (ending, whole) = told(started);
+    let Some((ending, whole)) = told(started) else {
+        return ExitCode::from(INTERRUPTED);
+    };
     match not_allowed(&ending) {
         Some(why) => eprintln!("{why}"),
         None if !ending.ok() && !ending.errors.trim().is_empty() => {
