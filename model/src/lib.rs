@@ -7,6 +7,7 @@ pub mod apps;
 pub mod firmware;
 pub mod pause;
 pub mod programs;
+pub mod restart;
 pub mod system;
 pub mod time;
 pub mod version;
