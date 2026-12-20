@@ -16,6 +16,7 @@ pub mod pause;
 pub mod points;
 pub mod programs;
 pub mod restart;
+pub mod room;
 pub mod schedule;
 pub mod system;
 pub mod time;
