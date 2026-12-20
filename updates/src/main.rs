@@ -1,12 +1,14 @@
 mod act;
+mod page;
 mod show;
 mod tell;
 
 use std::env;
+use std::io;
 use std::process::ExitCode;
 
-use solanum_common::log;
 use solanum_common::words::{self, t};
+use solanum_common::{log, run, tui};
 use updates_model::schedule::{self, ANY};
 use updates_model::{allowed, mirror, pause};
 
@@ -33,6 +35,23 @@ const USAGE: &str = "usage: solanum-updates [--tui]
 pub fn usage() -> ExitCode {
     eprintln!("{}", t(USAGE, &[]));
     ExitCode::from(2)
+}
+
+fn none() -> ExitCode {
+    if env::var_os("WAYLAND_DISPLAY").is_some() {
+        match run::detach("solanum-settings", &["open", "updates"]) {
+            Ok(()) => return ExitCode::SUCCESS,
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                eprintln!("solanum-updates: {error}");
+                return ExitCode::FAILURE;
+            }
+            Err(_) => {}
+        }
+    }
+    match tui::usable() {
+        true => page::open(),
+        false => usage(),
+    }
 }
 
 fn refused(why: &str) -> ExitCode {
@@ -117,6 +136,8 @@ fn main() -> ExitCode {
         ["run", part @ ("system" | "apps" | "firmware")] => act::act(act::run(part), relayed),
         [verb @ ("auto" | "time" | "pause" | "mirror"), value] => change(verb, value, relayed),
         _ if relayed => usage(),
+        [] => none(),
+        ["--tui"] => page::open(),
         ["-h" | "--help"] => said(&t(USAGE, &[])),
         ["waiting"] => show::waiting(),
         ["waiting", "--json"] => show::waiting_json(),
