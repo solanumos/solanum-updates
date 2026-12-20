@@ -1,12 +1,113 @@
 [[row]]
+name = "updates.points"
+page = "updates"
+section = "Updates"
+after = "updates.waiting"
+label = "Each update takes a restore point first"
+help = "So the system can go back to before any of them, from the history below"
+keywords = ["restore point", "undo", "snapshot"]
+kind = "note"
+
+[[row]]
 name = "updates.now"
 page = "updates"
 section = "Updates"
-label = "Update now"
-help = "What waits from Debian, Solanum, your apps and the firmware, and what past updates changed"
-keywords = ["upgrade", "apt", "flatpak", "firmware", "history"]
+after = "updates.points"
+label = "The whole page, in a terminal"
+help = "With each update's release notes and every package it changed"
+keywords = ["release notes", "news", "changelog", "packages"]
 kind = "button"
+press = "Open"
 run = ["x-terminal-emulator", "-e", "solanum-updates", "--tui"]
+
+[[list]]
+name = "updates.notices"
+page = "updates"
+section = "Updates"
+after = "heading"
+label = "To finish"
+help = "An update is only done once the computer has started again"
+keywords = ["restart", "reboot", "kernel"]
+hide = true
+get = ["solanum-updates", "waiting", "--json"]
+at = "notices"
+
+[list.item]
+id = "id"
+label = "label"
+
+[[list.action]]
+name = "restart"
+label = "Restart now"
+whole = true
+asks = "sure"
+question = "Restart the computer now? Save your work first"
+run = ["systemctl", "reboot"]
+
+[[list.action]]
+name = "later"
+label = "Tomorrow"
+whole = true
+run = ["solanum-updates", "restart", "later"]
+
+[[list]]
+name = "updates.waiting"
+page = "updates"
+section = "Updates"
+after = "updates.notices"
+label = "What waits"
+help = "From Debian and Solanum, your apps and the firmware. Each update takes a restore point first"
+keywords = ["upgrade", "apt", "flatpak", "firmware", "update now", "install"]
+empty = "Nothing waits: everything is up to date"
+get = ["solanum-updates", "waiting", "--json"]
+at = "parts"
+
+[list.item]
+id = "id"
+label = "label"
+detail = "detail"
+value = "count"
+
+[[list.action]]
+name = "update"
+label = "Update"
+run = ["solanum-updates", "run", "{id}", "--events"]
+events = true
+
+[[list.action]]
+name = "all"
+label = "Update now"
+whole = true
+run = ["solanum-updates", "run", "--events"]
+events = true
+
+[[list]]
+name = "updates.history"
+page = "updates"
+section = "History"
+label = "What past updates changed"
+help = "Newest first. Restoring from before one takes the whole system back to then; your files stay"
+keywords = ["history", "log", "undo", "installed", "removed"]
+empty = "No update yet"
+get = ["solanum-updates", "history", "--json"]
+at = "runs"
+
+[list.item]
+id = "date"
+label = "label"
+detail = "summary"
+value = "when"
+mark = "failed"
+
+[list.marks]
+yes = "fail"
+
+[[list.action]]
+name = "back"
+label = "Restore from before it"
+only = "point"
+run = ["solanum-updates", "back", "{id}", "--events"]
+events = true
 
 [[row]]
 name = "updates.automatic"
