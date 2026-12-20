@@ -8,6 +8,7 @@ pub mod aptlog;
 pub mod firmware;
 pub mod flatpaklog;
 pub mod history;
+pub mod kernels;
 pub mod later;
 pub mod mirror;
 pub mod news;

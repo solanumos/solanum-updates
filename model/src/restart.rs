@@ -4,13 +4,11 @@ use std::path::Path;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
 
-use crate::{programs, version};
+use crate::{kernels, programs};
 
 const TOOL: &str = "/usr/sbin/needrestart";
 const REQUIRED: &str = "/run/reboot-required";
 const PACKAGES: &str = "/run/reboot-required.pkgs";
-const BOOT: &str = "/boot";
-const RELEASE: &str = "/proc/sys/kernel/osrelease";
 const LIMIT: u64 = 60;
 const SAME_VERSION: u32 = 2;
 const NEWER_VERSION: u32 = 3;
@@ -66,30 +64,8 @@ fn ask() -> Asked {
     }
 }
 
-fn newest(running: &str) -> String {
-    let starts = |kernel: &String| {
-        Path::new(BOOT)
-            .join(format!("initrd.img-{kernel}"))
-            .exists()
-    };
-    let mut kernels: Vec<String> = fs::read_dir(BOOT)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter_map(|name| name.strip_prefix("vmlinuz-").map(str::to_string))
-        .filter(starts)
-        .collect();
-    if !kernels.iter().any(|kernel| kernel == running) {
-        return String::new();
-    }
-    kernels.sort_by(|a, b| version::compare(a, b));
-    kernels.pop().unwrap_or_default()
-}
-
 fn facts() -> Facts {
-    let running = fs::read_to_string(RELEASE).unwrap_or_default();
-    let running = running.trim().to_string();
+    let running = kernels::running();
     let required = Path::new(REQUIRED).exists();
     let packages = match required {
         true => fs::read_to_string(PACKAGES).unwrap_or_default(),
@@ -99,7 +75,7 @@ fn facts() -> Facts {
         asked: ask(),
         required,
         packages: packages.lines().map(str::to_string).collect(),
-        newest: newest(&running),
+        newest: kernels::newest(&running).unwrap_or_default(),
         running,
     }
 }
