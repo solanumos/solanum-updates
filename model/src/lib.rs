@@ -9,6 +9,7 @@ pub mod firmware;
 pub mod flatpaklog;
 pub mod history;
 pub mod later;
+pub mod mirror;
 pub mod news;
 pub mod pause;
 pub mod points;
