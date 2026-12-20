@@ -1,0 +1,105 @@
+[[row]]
+name = "updates.now"
+page = "updates"
+section = "Updates"
+label = "Update now"
+help = "What waits from Debian, Solanum, your apps and the firmware, and what past updates changed"
+keywords = ["upgrade", "apt", "flatpak", "firmware", "history"]
+kind = "button"
+run = ["x-terminal-emulator", "-e", "solanum-updates", "--tui"]
+
+[[row]]
+name = "updates.automatic"
+page = "updates"
+section = "Automatic updates"
+label = "Update automatically"
+help = "Debian's security fixes, Solanum and the apps, once a day, with a restore point before"
+keywords = ["unattended", "security", "background"]
+kind = "toggle"
+whose = "computer"
+get = ["solanum-updates", "auto"]
+set = ["solanum-updates", "auto"]
+
+[[row]]
+name = "updates.time"
+page = "updates"
+section = "Automatic updates"
+label = "Install them at"
+help = "Within a quarter of an hour, or once the computer is on again"
+keywords = ["hour", "night", "schedule"]
+kind = "choice"
+whose = "computer"
+get = ["solanum-updates", "time"]
+set = ["solanum-updates", "time"]
+
+[[row.choice]]
+value = "any"
+label = "Any time"
+
+[[row.choice]]
+value = "03:00"
+label = "03:00"
+
+[[row.choice]]
+value = "06:00"
+label = "06:00"
+
+[[row.choice]]
+value = "12:00"
+label = "12:00"
+
+[[row.choice]]
+value = "18:00"
+label = "18:00"
+
+[[row.choice]]
+value = "22:00"
+label = "22:00"
+
+[[row]]
+name = "updates.pause"
+page = "updates"
+section = "Automatic updates"
+label = "Pause them"
+help = "They wait that long, then start again by themselves. Updates you start yourself still run"
+keywords = ["hold", "stop", "weeks"]
+kind = "choice"
+whose = "computer"
+get = ["solanum-updates", "pause"]
+set = ["solanum-updates", "pause"]
+
+[[row.choice]]
+value = "off"
+label = "Off"
+
+[[row.choice]]
+value = "1"
+label = "A week"
+
+[[row.choice]]
+value = "2"
+label = "2 weeks"
+
+[[row.choice]]
+value = "3"
+label = "3 weeks"
+
+[[row.choice]]
+value = "4"
+label = "4 weeks"
+
+[[row.choice]]
+value = "5"
+label = "5 weeks"
+
+[[row]]
+name = "updates.mirror"
+page = "updates"
+section = "Sources"
+label = "Debian mirror"
+help = "Where Debian's packages come from, such as https://deb.debian.org/debian"
+keywords = ["server", "download", "repository", "sources"]
+kind = "text"
+whose = "computer"
+get = ["solanum-updates", "mirror"]
+set = ["solanum-updates", "mirror"]
