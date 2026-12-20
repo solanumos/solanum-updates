@@ -78,6 +78,48 @@ fn listed(list: &[Pending]) -> Value {
     list.iter().map(one).collect()
 }
 
+const SHOWN: usize = 4;
+
+fn part(id: &str, label: String, list: &[&Pending]) -> Option<Value> {
+    if list.is_empty() {
+        return None;
+    }
+    let names: Vec<&str> = list
+        .iter()
+        .take(SHOWN)
+        .map(|one| one.name.as_str())
+        .collect();
+    let mut detail = names.join(", ");
+    if list.len() > SHOWN {
+        detail = t("%s and %d more", &[&detail, &(list.len() - SHOWN)]);
+    }
+    Some(json!({"id": id, "label": label, "detail": detail, "count": list.len()}))
+}
+
+fn parts(waiting: &Waiting) -> Value {
+    let read = |part| waiting.part(part).and_then(Result::ok).unwrap_or_default();
+    let system: Vec<&Pending> = read(Part::Debian)
+        .iter()
+        .chain(read(Part::Solanum))
+        .collect();
+    let apps: Vec<&Pending> = read(Part::Apps).iter().collect();
+    let firmware: Vec<&Pending> = read(Part::Firmware).iter().collect();
+    let all = [
+        part("system", t("From Debian and Solanum", &[]), &system),
+        part("apps", t("Your apps", &[]), &apps),
+        part("firmware", t("Firmware", &[]), &firmware),
+    ];
+    Value::Array(all.into_iter().flatten().collect())
+}
+
+fn notices(restart: &Restart) -> Value {
+    let show = restart.needed() && !later::waits(&restart.why);
+    match restart.words().filter(|_| show) {
+        Some(words) => json!([{"id": "restart", "label": words}]),
+        None => json!([]),
+    }
+}
+
 fn restarts(restart: &Restart) -> Value {
     let show = restart.needed() && !later::waits(&restart.why);
     json!({
@@ -96,10 +138,13 @@ pub fn waiting_json() -> ExitCode {
             shown["unread"][part.word()] = json!(why);
         }
     }
+    shown["parts"] = parts(&waiting);
     let removed = waiting.system.and_then(Result::ok);
     shown["removed"] = json!(removed.map(|planned| planned.removed).unwrap_or_default());
     shown["last"] = json!(last(&History::read()).map(|run| time::stamp(run.at)));
-    shown["restart"] = restarts(&restart::read(me()));
+    let restart = restart::read(me());
+    shown["restart"] = restarts(&restart);
+    shown["notices"] = notices(&restart);
     shown["busy"] = json!(lock::holder().map(|holder| holder.to_string()));
     shown["tpm"] = json!(firmware::tpm_unlocks());
     shown["automatic"] = json!({
@@ -159,7 +204,8 @@ pub fn history_json() -> ExitCode {
                         "from": one.from, "to": one.to})
                 })
                 .collect();
-            json!({"date": time::stamp(run.at), "what": run.what.word(), "label": run.label(),
+            json!({"date": time::stamp(run.at), "when": time::when(run.at),
+                "what": run.what.word(), "label": run.label(), "summary": run.summary(),
                 "by": run.by, "failed": run.failed, "point": run.point, "packages": packages})
         })
         .collect();
