@@ -19,6 +19,7 @@ pub mod schedule;
 pub mod system;
 pub mod time;
 pub mod version;
+pub mod waiting;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pending {
