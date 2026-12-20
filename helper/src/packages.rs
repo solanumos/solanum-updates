@@ -3,10 +3,11 @@ use std::time::Duration;
 use solanum_common::apt::Run;
 use solanum_common::events::{self, Kind};
 use solanum_common::words::t;
-use updates_model::{allowed, restart, system};
+use updates_model::system::{self, Planned};
+use updates_model::{allowed, restart};
 
 use crate::work::{self, Trouble, agreed, changed, say};
-use crate::{lists, needed, room};
+use crate::{lists, needed, point, room};
 
 const LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
 const FINISHING: Duration = Duration::from_secs(30 * 60);
@@ -44,14 +45,17 @@ fn finish() {
     }
 }
 
-fn planned(whole: bool) -> Result<bool, Trouble> {
+fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trouble> {
     let planned = system::planned()?;
+    if known == Some(&planned) {
+        return Ok(Some(planned));
+    }
     if planned.count() == 0 && planned.removed.is_empty() {
         match whole {
             true => say(Kind::Ok, &t("Debian and Solanum are up to date", &[])),
             false => say(Kind::Skip, &t("Nothing waits in the lists apt has", &[])),
         }
-        return Ok(false);
+        return Ok(None);
     }
     let lost = needed::lost(&planned.removed)?;
     if !lost.is_empty() {
@@ -78,26 +82,43 @@ fn planned(whole: bool) -> Result<bool, Trouble> {
             &t("Update", &[]),
         )?;
     }
-    Ok(true)
+    Ok(Some(planned))
 }
 
-fn upgrade() -> Result<(), Trouble> {
+fn upgrade(point: Option<u32>) -> Result<(), Trouble> {
     let run = Run::new().upgrade().within(LIMIT);
-    match run.run(|event| events::send(&event), events::stopped) {
-        Ok(()) => Ok(()),
-        Err(ending) if ending.stopped => Err(Trouble::Stopped),
-        Err(_) => Err(Trouble::Told),
+    let done = run.run(|event| events::send(&event), events::stopped);
+    match done {
+        Ok(()) => return Ok(()),
+        Err(ending) if ending.stopped => return Err(Trouble::Stopped),
+        Err(_) => {}
     }
+    if let Some(point) = point {
+        let back = "solanum-restore back %d goes back to before this update";
+        say(Kind::Warn, &t(back, &[&point]));
+    }
+    Err(Trouble::Told)
 }
 
 pub fn update() -> Result<(), Trouble> {
-    let _held = work::hold()?;
+    let held = work::hold()?;
     here()?;
     finish();
     let whole = lists::refresh()?.is_empty();
-    if !planned(whole)? {
+    let Some(known) = planned(None, whole)? else {
         return Ok(());
-    }
+    };
     room::enough()?;
-    upgrade()
+    if let Err(why) = point::ready() {
+        say(Kind::Skip, &why);
+        return upgrade(None);
+    }
+    drop(held);
+    let point = point::take(known.count())?;
+    let _held = work::hold()?;
+    here()?;
+    match planned(Some(&known), whole)? {
+        Some(_) => upgrade(point),
+        None => Ok(()),
+    }
 }

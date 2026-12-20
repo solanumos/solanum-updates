@@ -6,7 +6,7 @@ use crate::{Pending, ours};
 const LIMIT: u64 = 120;
 const MOST: usize = 16 << 20;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Planned {
     pub debian: Vec<Pending>,
     pub solanum: Vec<Pending>,
