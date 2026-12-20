@@ -36,7 +36,7 @@ fn keep(path: &Path, text: &str) -> io::Result<()> {
     files::install(path, text.as_bytes(), 0o644)
 }
 
-fn drop(path: &Path) -> io::Result<()> {
+fn clear(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
         _ => {}
@@ -52,7 +52,7 @@ pub fn time(call: &Call) -> Done {
     for timer in TIMERS {
         let path = schedule::path(timer);
         let done = match at {
-            ANY => drop(&path),
+            ANY => clear(&path),
             at => keep(&path, &schedule::text(at)),
         };
         done.map_err(|error| t("%s can't be changed: %s", &[&path.display(), &error]))?;
