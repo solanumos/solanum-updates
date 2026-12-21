@@ -30,21 +30,18 @@ pub fn here() -> Result<(), Trouble> {
     Ok(())
 }
 
-fn finish() {
+fn finish() -> Result<(), Trouble> {
     if !Run::new().interrupted() {
-        return;
+        return Ok(());
     }
     say(Kind::Busy, &t("Finishing what dpkg left undone", &[]));
-    match changed(&FINISH, FINISHING) {
-        true => say(Kind::Ok, &t("Finished what dpkg left undone", &[])),
-        false => say(
-            Kind::Warn,
-            &t(
-                "Finishing what dpkg left undone failed, so apt-get tries anyway",
-                &[],
-            ),
-        ),
+    if changed(&FINISH, FINISHING) {
+        say(Kind::Ok, &t("Finished what dpkg left undone", &[]));
+        return Ok(());
     }
+    let failed = "Finishing what dpkg left undone failed, so nothing was updated. sudo dpkg --configure -a says why";
+    say(Kind::Fail, &t(failed, &[]));
+    Err(Trouble::Over)
 }
 
 fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trouble> {
@@ -108,7 +105,7 @@ fn upgrade(caller: &Caller, point: Option<u32>) -> Result<(), Trouble> {
 pub fn update(caller: &Caller) -> Result<(), Trouble> {
     let held = work::hold()?;
     here()?;
-    finish();
+    finish()?;
     let whole = lists::refresh()?.is_empty();
     let Some(known) = planned(None, whole)? else {
         return Ok(());
