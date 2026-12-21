@@ -98,17 +98,22 @@ pub fn take(packages: usize) -> Result<Option<u32>, Trouble> {
     let day = time::day(time::now());
     let words = t("Before the update of %s, %d packages", &[&day, &packages]);
     let why = match asked(&words) {
-        Ok(taken) => {
-            taken.into_iter().for_each(bounded);
-            return Ok(taken);
+        Ok(Some(number)) => {
+            bounded(number);
+            return Ok(Some(number));
         }
+        Ok(None) => t("restore-helper didn't say which restore point it took", &[]),
         Err(why) => why,
     };
     say(
         Kind::Warn,
         &t("There's no restore point before this: %s", &[&why]),
     );
-    let without = t("Update without one", &[]);
-    agreed(&t("Update without a restore point?", &[]), &without)?;
+    without()?;
     Ok(None)
+}
+
+pub fn without() -> Result<(), Trouble> {
+    let without = t("Update without one", &[]);
+    agreed(&t("Update without a restore point?", &[]), &without)
 }

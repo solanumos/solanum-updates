@@ -115,7 +115,8 @@ pub fn update(caller: &Caller) -> Result<(), Trouble> {
     };
     room::enough()?;
     if let Err(why) = point::ready() {
-        say(Kind::Skip, &why);
+        say(Kind::Warn, &why);
+        point::without()?;
         return upgrade(caller, None);
     }
     drop(held);
