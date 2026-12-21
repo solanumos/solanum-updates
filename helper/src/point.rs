@@ -25,25 +25,25 @@ fn off() -> bool {
     said.is_some_and(|said| said.trim_matches(['"', '\'']) == "yes")
 }
 
-pub fn ready() -> Result<(), String> {
+pub fn ready() -> Result<Option<String>, String> {
     if !privilege::root(RESTORE).path().exists() {
-        return Err(t(
+        return Ok(Some(t(
             "solanum-restore isn't installed, so there's no restore point before this",
             &[],
-        ));
+        )));
     }
-    if !Path::new(CONFIG).exists() {
-        return Err(t(
-            "Restore points aren't set up, so there's none before this",
-            &[],
-        ));
-    }
-    match off() {
-        true => Err(t(
+    if off() {
+        return Ok(Some(t(
             "Restore points are off, so there's none before this",
             &[],
+        )));
+    }
+    match Path::new(CONFIG).exists() {
+        true => Ok(None),
+        false => Err(t(
+            "Restore points aren't set up, so there's none before this",
+            &[],
         )),
-        false => Ok(()),
     }
 }
 

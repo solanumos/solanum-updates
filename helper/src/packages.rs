@@ -111,10 +111,17 @@ pub fn update(caller: &Caller) -> Result<(), Trouble> {
         return Ok(());
     };
     room::enough()?;
-    if let Err(why) = point::ready() {
-        say(Kind::Warn, &why);
-        point::without()?;
-        return upgrade(caller, None);
+    match point::ready() {
+        Ok(None) => {}
+        Ok(Some(why)) => {
+            say(Kind::Skip, &why);
+            return upgrade(caller, None);
+        }
+        Err(why) => {
+            say(Kind::Warn, &why);
+            point::without()?;
+            return upgrade(caller, None);
+        }
     }
     drop(held);
     let point = point::take(known.count())?;
