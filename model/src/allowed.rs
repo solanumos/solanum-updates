@@ -11,6 +11,7 @@ const WENT_BACK: &str = "/run/solanum/restore-point";
 const MOUNTS: &str = "/proc/self/mountinfo";
 const MANAGER: &str = "org.freedesktop.NetworkManager";
 const MANAGER_PATH: &str = "/org/freedesktop/NetworkManager";
+const MANAGER_PROGRAM: &str = "/usr/sbin/NetworkManager";
 
 fn swapped(mounts: &str) -> bool {
     let root = mounts.lines().rev().find_map(|line| {
@@ -28,7 +29,10 @@ pub fn went_back() -> bool {
 pub fn metered() -> bool {
     let metered = Bus::system()
         .and_then(|bus| bus.property::<u32>(MANAGER, MANAGER_PATH, MANAGER, "Metered"));
-    matches!(metered, Ok(1 | 3))
+    match metered {
+        Ok(value) => matches!(value, 1 | 3),
+        Err(_) => Path::new(MANAGER_PROGRAM).exists(),
+    }
 }
 
 pub fn waits() -> Option<String> {
