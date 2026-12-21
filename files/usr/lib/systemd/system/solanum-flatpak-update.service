@@ -8,6 +8,6 @@ After=network-online.target
 Type=oneshot
 ExecCondition=/usr/bin/systemctl is-enabled --quiet apt-daily-upgrade.timer
 ExecCondition=/bin/sh -c '/usr/bin/solanum-updates allowed; [ "$$?" -ne 75 ]'
-ExecStart=-/usr/bin/flatpak update --system --noninteractive --assumeyes
+ExecStart=/usr/bin/flatpak update --system --noninteractive --assumeyes
 Nice=19
 IOSchedulingClass=idle
