@@ -167,7 +167,7 @@ fn open_run(screen: &mut Screen, run: &Run) {
         let lines: Vec<String> = found.iter().flat_map(|one| one.lines()).collect();
         let title = t("What it changed in Solanum", &[]);
         rows.push(
-            Row::button(&title, &t("Read", &[])).on_change(move |_, screen| {
+            Row::button(&title, &t("Open", &[])).on_change(move |_, screen| {
                 let _ = screen.view(&title, &lines);
             }),
         );
@@ -297,7 +297,7 @@ fn part_row(look: &Look, seen: &Seen, part: Part) -> Row {
         Some(Ok(_)) => {
             let look = look.clone();
             let label = format!("{}: {state}", part.label());
-            Row::button(&label, &t("Look", &[]))
+            Row::button(&label, &t("Open", &[]))
                 .on_change(move |_, screen| open_part(&look, screen, part))
         }
     }
@@ -336,7 +336,7 @@ fn rows(look: &Look) -> Vec<Row> {
             .on_change(move |_, screen| open_history(&past, screen)),
     );
     rows.push(
-        Row::button(&t("What the last update changed", &[]), &t("Read", &[]))
+        Row::button(&t("What the last update changed", &[]), &t("Open", &[]))
             .on_change(move |_, screen| open_notes(&notes, screen)),
     );
     rows.extend(switches(look, &seen));
