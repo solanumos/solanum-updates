@@ -152,7 +152,7 @@ fn open_run(screen: &mut Screen, run: &Run) {
     if let Some(point) = run.point {
         rows.push(
             Row::button(
-                &t("Go back to before this update", &[]),
+                &t("Restore the system from before this update", &[]),
                 &t("Restore point %d", &[&point]),
             )
             .help(&t(
