@@ -351,7 +351,7 @@ pub fn open() -> ExitCode {
     let page = Page::new(&t("Updates", &[]))
         .fill(move || rows(&filled))
         .every(TICK)
-        .key('r', &t("looks again", &[]), move |_| pressed.again());
+        .key('r', &t("look again", &[]), move |_| pressed.again());
     match tui::run(page) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
