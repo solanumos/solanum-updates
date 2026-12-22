@@ -96,7 +96,7 @@ fn upgrade(caller: &Caller, point: Option<u32>) -> Result<(), Trouble> {
         return Ok(());
     }
     if let Some(point) = point {
-        let back = "solanum-restore back %d goes back to before this update";
+        let back = "solanum-restore back %d restores the system from before this update";
         say(Kind::Warn, &t(back, &[&point]));
     }
     Err(Trouble::Told)
