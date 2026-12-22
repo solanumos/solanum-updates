@@ -94,7 +94,7 @@ fn follow(screen: &mut Screen, title: &str, root: Root) {
 
 fn show(screen: &mut Screen, page: Page) {
     if let Err(error) = screen.open(page) {
-        screen.notice(&t("The screen didn't work: %s", &[&error]));
+        screen.told(Status::Fail, &t("The page can't be shown: %s", &[&error]));
     }
 }
 
