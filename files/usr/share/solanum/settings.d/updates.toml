@@ -1,20 +1,10 @@
 [[row]]
-name = "updates.points"
-page = "updates"
-section = "Updates"
-after = "updates.waiting"
-label = "Each update takes a restore point first"
-help = "So the system can go back to before any of them, from the history below"
-keywords = ["restore point", "undo", "snapshot"]
-kind = "note"
-
-[[row]]
 name = "updates.now"
 page = "updates"
-section = "Updates"
-after = "updates.points"
-label = "The whole page, in a terminal"
-help = "With each update's release notes and every package it changed"
+section = "Now"
+after = "updates.waiting"
+label = "Release notes"
+help = "Each update's notes and every package it changed, in a terminal"
 keywords = ["release notes", "news", "changelog", "packages"]
 kind = "button"
 press = "Open"
@@ -23,7 +13,7 @@ run = ["x-terminal-emulator", "-e", "solanum-updates", "--tui"]
 [[list]]
 name = "updates.notices"
 page = "updates"
-section = "Updates"
+section = "Now"
 after = "heading"
 label = "To finish"
 help = "An update is only done once the computer has started again"
@@ -53,7 +43,7 @@ run = ["solanum-updates", "restart", "later"]
 [[list]]
 name = "updates.waiting"
 page = "updates"
-section = "Updates"
+section = "Now"
 after = "updates.notices"
 label = "What waits"
 help = "From Debian and Solanum, your apps and the firmware. Each update takes a restore point first"
