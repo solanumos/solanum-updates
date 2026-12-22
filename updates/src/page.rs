@@ -88,7 +88,7 @@ fn follow(screen: &mut Screen, title: &str, root: Root) {
         Err(error) => Some(act::start_failed(&error)),
     };
     if let Some(notice) = notice {
-        screen.notice(&notice);
+        screen.told(Status::Fail, &notice);
     }
 }
 
@@ -140,7 +140,10 @@ fn go_back(screen: &mut Screen, point: u32) {
     let close = t("Press Enter to go back to the page", &[]);
     command.args(["-c", BACK, "sh", &point.to_string(), &close]);
     if let Err(error) = screen.hand(&mut command) {
-        screen.notice(&t("solanum-restore can't start: %s", &[&error]));
+        screen.told(
+            Status::Fail,
+            &t("solanum-restore can't start: %s", &[&error]),
+        );
     }
 }
 
@@ -179,7 +182,7 @@ fn open_history(look: &Look, screen: &mut Screen) {
     let mut rows = Vec::new();
     if let Some(history) = &look.seen().history {
         if let Some(why) = history.problems.first() {
-            screen.notice(why);
+            screen.told(Status::Warn, why);
         }
         for run in &history.runs {
             let label = format!("{}: {}", show::heading(run), run.summary());
@@ -217,7 +220,7 @@ fn restart_now(screen: &mut Screen, words: &str) {
     let yes = t("Restart now", &[]);
     if let Ok(true) = screen.confirm(&t("Restart the computer?", &[]), &lines, &yes) {
         if let Err(error) = screen.hand(Command::new("systemctl").arg("reboot")) {
-            screen.notice(&t("systemctl can't start: %s", &[&error]));
+            screen.told(Status::Fail, &t("systemctl can't start: %s", &[&error]));
         }
     }
 }
