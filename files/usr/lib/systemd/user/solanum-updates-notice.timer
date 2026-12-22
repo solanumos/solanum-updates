@@ -1,7 +1,6 @@
 [Unit]
 Description=Look every hour whether a restart is due or new firmware waits
 PartOf=graphical-session.target
-After=graphical-session.target
 
 [Timer]
 OnActiveSec=2min
