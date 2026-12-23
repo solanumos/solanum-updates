@@ -15,7 +15,7 @@ use updates_model::{allowed, apps, firmware, later, restart, system, time};
 
 use crate::show::me;
 
-const APP: &str = "solanum-updates";
+const APP: &str = "Updates";
 const WAIT: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub fn bar() -> ExitCode {
