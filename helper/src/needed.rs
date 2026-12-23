@@ -12,7 +12,7 @@ const NAMES: [&str; 22] = [
     "fuzzel",
     "dunst",
     "kitty",
-    "lxpolkit",
+    "solanum-auth",
     "xdg-desktop-portal-wlr",
     "pipewire",
     "wireplumber",

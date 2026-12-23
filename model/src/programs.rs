@@ -16,7 +16,7 @@ const DESKTOP: [(&str, &str); 19] = [
     ("swayidle", "idle times"),
     ("kanshi", "screen layouts"),
     ("wlsunset", "night light"),
-    ("lxpolkit", "password window"),
+    ("password-agent", "password window"),
     ("nm-applet", "network menu"),
     ("pipewire", "sound"),
     ("pipewire-pulse", "sound"),
