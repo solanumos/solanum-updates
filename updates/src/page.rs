@@ -311,6 +311,7 @@ fn part_row(look: &Look, seen: &Seen, part: Part) -> Row {
 fn everything(seen: &Seen) -> String {
     match show::total(&seen.waiting) {
         None => t("Looking", &[]),
+        Some(0) if show::unread(&seen.waiting) => t("Not known", &[]),
         Some(0) => t("Nothing waits", &[]),
         Some(count) => waits(count),
     }

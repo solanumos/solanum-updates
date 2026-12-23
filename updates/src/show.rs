@@ -10,6 +10,8 @@ use updates_model::restart::{self, Restart};
 use updates_model::waiting::{Part, Waiting, waits};
 use updates_model::{Pending, firmware, later, pause, schedule, time};
 
+const COUNTED: [Part; 3] = [Part::Debian, Part::Solanum, Part::Apps];
+
 pub fn me() -> u32 {
     unsafe { libc::getuid() }
 }
@@ -33,9 +35,13 @@ pub fn state(waiting: &Waiting, part: Part) -> String {
 }
 
 pub fn total(waiting: &Waiting) -> Option<usize> {
-    let parts = [Part::Debian, Part::Solanum, Part::Apps];
-    let read = parts.iter().all(|part| waiting.part(*part).is_some());
-    read.then(|| parts.iter().map(|part| waiting.count(*part)).sum())
+    let read = COUNTED.iter().all(|part| waiting.part(*part).is_some());
+    read.then(|| COUNTED.iter().map(|part| waiting.count(*part)).sum())
+}
+
+pub fn unread(waiting: &Waiting) -> bool {
+    let mut parts = COUNTED.iter().map(|part| waiting.part(*part));
+    parts.any(|part| matches!(part, Some(Err(_))))
 }
 
 pub fn last(history: &History) -> Option<&Run> {
