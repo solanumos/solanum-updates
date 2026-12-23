@@ -1,16 +1,18 @@
+use std::io;
 use std::process::{Command, ExitCode};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use solanum_common::privilege::Root;
+use solanum_common::events::Ending;
+use solanum_common::print;
 use solanum_common::status::Status;
 use solanum_common::tui::{self, Page, Row, Screen};
 use solanum_common::words::t;
 use updates_model::history::{History, Run};
 use updates_model::restart::{self, Restart};
 use updates_model::schedule::{self, ANY};
-use updates_model::waiting::{Part, Waiting};
+use updates_model::waiting::{Part, Waiting, waits};
 use updates_model::{apps, firmware, mirror, news, pause, system, time};
 
 use crate::act;
@@ -82,8 +84,8 @@ impl Look {
     }
 }
 
-fn follow(screen: &mut Screen, title: &str, root: Root) {
-    let notice = match screen.follow_root(title, root) {
+fn ended(screen: &mut Screen, done: io::Result<Ending>) {
+    let notice = match done {
         Ok(ending) => act::not_allowed(&ending),
         Err(error) => Some(act::start_failed(&error)),
     };
@@ -99,7 +101,8 @@ fn show(screen: &mut Screen, page: Page) {
 }
 
 fn update(look: &Look, screen: &mut Screen, part: &str, title: &str) {
-    follow(screen, title, act::run(part));
+    let done = screen.follow_root(title, act::run(part));
+    ended(screen, done);
     look.again();
 }
 
@@ -121,11 +124,12 @@ fn part_rows(look: &Look, part: Part) -> Vec<Row> {
     let heading = title.clone();
     let start = Row::button(&title, &t("Update", &[]))
         .on_change(move |_, screen| update(&again, screen, word, &heading));
-    let mut rows = vec![start];
-    rows.extend(list.iter().map(|one| Row::note(&one.name, &one.change())));
+    let state = show::state(&seen.waiting, part);
     if list.is_empty() {
-        rows = vec![Row::note(&part.label(), &show::state(&seen.waiting, part))];
+        return vec![Row::note(&part.label(), &state)];
     }
+    let mut rows = vec![start, Row::heading(&state)];
+    rows.extend(list.iter().map(|one| Row::note(&one.name, &one.change())));
     rows
 }
 
@@ -152,9 +156,10 @@ fn open_run(screen: &mut Screen, run: &Run) {
     if let Some(point) = run.point {
         rows.push(
             Row::button(
-                &t("Restore the system from before this update", &[]),
-                &t("Restore point %d", &[&point]),
+                &t("Restore the system from before this", &[]),
+                &t("Restore", &[]),
             )
+            .detail(&t("Restore point %d", &[&point]))
             .help(&t(
                 "solanum-restore shows what would change, and asks first",
                 &[],
@@ -166,12 +171,11 @@ fn open_run(screen: &mut Screen, run: &Run) {
     if found.iter().any(|one| !one.entries.is_empty()) {
         let lines: Vec<String> = found.iter().flat_map(|one| one.lines()).collect();
         let title = t("What it changed in Solanum", &[]);
-        rows.push(
-            Row::button(&title, &t("Open", &[])).on_change(move |_, screen| {
-                let _ = screen.view(&title, &lines);
-            }),
-        );
+        rows.push(Row::opens(&title).on_change(move |_, screen| {
+            let _ = screen.view(&title, &lines);
+        }));
     }
+    rows.push(Row::heading(&run.summary()));
     let packages = run.packages.iter();
     rows.extend(packages.map(|one| Row::note(&one.name, &one.changed())));
     let page = Page::new(&show::heading(run));
@@ -185,9 +189,9 @@ fn open_history(look: &Look, screen: &mut Screen) {
             screen.told(Status::Warn, why);
         }
         for run in &history.runs {
-            let label = format!("{}: {}", show::heading(run), run.summary());
+            let what = format!("{}: {}", run.label(), run.summary());
             let run = run.clone();
-            let row = Row::button(&label, &t("Open", &[]));
+            let row = Row::opens(&what).detail(&print::when(run.at));
             rows.push(row.on_change(move |_, screen| open_run(screen, &run)));
         }
     }
@@ -195,7 +199,7 @@ fn open_history(look: &Look, screen: &mut Screen) {
         let none = "Nothing was installed, updated or removed yet";
         rows.push(Row::note(&t(none, &[]), ""));
     }
-    let page = Page::new(&t("Update history", &[]));
+    let page = Page::new(&t("Past updates", &[]));
     show(screen, page.fill(move || rows.clone()));
 }
 
@@ -226,7 +230,8 @@ fn restart_now(screen: &mut Screen, words: &str) {
 }
 
 fn set(look: &Look, screen: &mut Screen, verb: &str, value: &str) {
-    follow(screen, &t("Updates", &[]), act::switch(verb, value));
+    let done = screen.change(&t("Updates", &[]), act::switch(verb, value));
+    ended(screen, done);
     look.settings();
 }
 
@@ -266,7 +271,7 @@ fn switches(look: &Look, seen: &Seen) -> Vec<Row> {
     let mut rows = vec![
         Row::toggle(&t("Update automatically", &[]), seen.on)
             .help(&t(
-                "Debian's security fixes, Solanum and the apps, once a day, with a restore point before",
+                "Security fixes, Solanum and the apps, once a day, after a restore point",
                 &[],
             ))
             .on_change({
@@ -296,10 +301,18 @@ fn part_row(look: &Look, seen: &Seen, part: Part) -> Row {
         Some(Err(_)) => Row::note(&part.label(), &state).status(Some(Status::Warn)),
         Some(Ok(_)) => {
             let look = look.clone();
-            let label = format!("{}: {state}", part.label());
-            Row::button(&label, &t("Open", &[]))
+            Row::opens(&part.label())
+                .detail(&state)
                 .on_change(move |_, screen| open_part(&look, screen, part))
         }
+    }
+}
+
+fn everything(seen: &Seen) -> String {
+    match show::total(&seen.waiting) {
+        None => t("Looking", &[]),
+        Some(0) => t("Nothing waits", &[]),
+        Some(count) => waits(count),
     }
 }
 
@@ -308,47 +321,59 @@ fn rows(look: &Look) -> Vec<Row> {
     let mut rows = Vec::new();
     if let Some(words) = seen.restart.words() {
         let row = match seen.restart.needed() {
-            true => Row::button(&t("Restart to finish updating", &[]), &t("Restart", &[])),
+            true => Row::button(&t("Restart to finish updating", &[]), &t("Restart", &[]))
+                .help(&seen.restart.why.join(" ")),
             false => Row::note(&words, ""),
         };
-        let row = row.help(&words).status(Some(Status::Warn));
+        let row = row.status(Some(Status::Warn));
         rows.push(row.on_change(move |_, screen| restart_now(screen, &words)));
     }
     let title = t("Update everything", &[]);
     let again = look.clone();
     rows.push(
         Row::button(&title, &t("Update", &[]))
+            .detail(&everything(&seen))
             .help(&t(
-                "A restore point is taken first, so you can go back. The firmware has its own.",
+                "A restore point comes first, so you can go back. The firmware has its own",
                 &[],
             ))
             .on_change(move |_, screen| update(&again, screen, "all", &title)),
     );
+    rows.push(Row::heading(&t("What waits", &[])));
     rows.extend(Part::ALL.map(|part| part_row(look, &seen, part)));
-    let last = seen.history.as_ref().and_then(show::last);
-    let last = last.map_or(String::new(), |run| {
-        t("Last updated %s", &[&time::when(run.at)])
-    });
+    rows.push(Row::heading(&t("Automatic updates", &[])));
+    rows.extend(switches(look, &seen));
+    rows.push(Row::heading(&t("History", &[])));
     let (past, notes) = (look.clone(), look.clone());
     rows.push(
-        Row::button(&t("Update history", &[]), &t("Open", &[]))
-            .help(&last)
+        Row::opens(&t("Past updates", &[]))
+            .keywords(&["history"])
             .on_change(move |_, screen| open_history(&past, screen)),
     );
     rows.push(
-        Row::button(&t("What the last update changed", &[]), &t("Open", &[]))
+        Row::opens(&t("What the last one changed", &[]))
             .on_change(move |_, screen| open_notes(&notes, screen)),
     );
-    rows.extend(switches(look, &seen));
     rows
+}
+
+fn state(look: &Look) -> String {
+    let seen = look.seen();
+    let last = seen.history.as_ref().and_then(show::last);
+    last.map_or(String::new(), |run| {
+        t("Last updated %s", &[&time::when(run.at)])
+    })
 }
 
 pub fn open() -> ExitCode {
     let look = Look::default();
     look.settings();
     look.again();
-    let (filled, pressed) = (look.clone(), look);
+    let (filled, stated, pressed) = (look.clone(), look.clone(), look);
+    let about = "What waits, installing it, and what past updates changed";
     let page = Page::new(&t("Updates", &[]))
+        .about(&t(about, &[]))
+        .state(move || state(&stated))
         .fill(move || rows(&filled))
         .every(TICK)
         .key('r', &t("look again", &[]), move |_| pressed.again());

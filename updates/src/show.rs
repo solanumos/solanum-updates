@@ -6,7 +6,7 @@ use solanum_common::words::t;
 use updates_model::history::{History, Run, What};
 use updates_model::news::{self, News};
 use updates_model::restart::{self, Restart};
-use updates_model::waiting::{Part, Waiting};
+use updates_model::waiting::{Part, Waiting, waits};
 use updates_model::{Pending, firmware, later, pause, schedule, time};
 
 pub fn me() -> u32 {
@@ -27,8 +27,14 @@ pub fn state(waiting: &Waiting, part: Part) -> String {
         None => t("Looking", &[]),
         Some(Err(why)) => t("Couldn't be read: %s", &[&why]),
         Some(Ok([])) => t("Up to date", &[]),
-        Some(Ok(list)) => t("%d wait", &[&list.len()]),
+        Some(Ok(list)) => waits(list.len()),
     }
+}
+
+pub fn total(waiting: &Waiting) -> Option<usize> {
+    let parts = [Part::Debian, Part::Solanum, Part::Apps];
+    let read = parts.iter().all(|part| waiting.part(*part).is_some());
+    read.then(|| parts.iter().map(|part| waiting.count(*part)).sum())
 }
 
 pub fn last(history: &History) -> Option<&Run> {

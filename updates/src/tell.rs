@@ -10,7 +10,7 @@ use solanum_common::bus::Bus;
 use solanum_common::bus::dunst::{Answer, Dunst, Notice};
 use solanum_common::words::t;
 use solanum_common::{fs as files, log, paths, run};
-use updates_model::waiting::{Part, Waiting};
+use updates_model::waiting::{Part, Waiting, waits};
 use updates_model::{allowed, apps, firmware, later, restart, system, time};
 
 use crate::show::me;
@@ -36,7 +36,7 @@ pub fn bar() -> ExitCode {
     let word = t("UPDATES", &[]);
     let tooltip: Vec<String> = parts
         .iter()
-        .map(|(part, count)| format!("{}: {}", part.label(), t("%d wait", &[count])))
+        .map(|(part, count)| format!("{}: {}", part.label(), waits(*count)))
         .collect();
     println!(
         "{}",

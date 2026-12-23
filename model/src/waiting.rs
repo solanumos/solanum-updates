@@ -45,6 +45,13 @@ impl Part {
     }
 }
 
+pub fn waits(count: usize) -> String {
+    match count {
+        1 => t("1 waits", &[]),
+        _ => t("%d wait", &[&count]),
+    }
+}
+
 fn plain(version: &str) -> &str {
     match version.strip_prefix('v') {
         Some(rest) if rest.starts_with(|first: char| first.is_ascii_digit()) => rest,
