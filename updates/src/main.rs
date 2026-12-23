@@ -8,34 +8,43 @@ use std::io;
 use std::process::ExitCode;
 
 use solanum_common::words::{self, t};
-use solanum_common::{log, run, tui};
+use solanum_common::{log, print, run, tui};
 use updates_model::schedule::{self, ANY};
 use updates_model::{allowed, mirror, pause};
 
-const USAGE: &str = "usage: solanum-updates [--tui]
-       solanum-updates waiting [--json|--bar]
-                                    what waits from Debian, Solanum, Flatpak and the firmware
-       solanum-updates run [system|apps|firmware] [--events]
-                                    update everything but the firmware, or one part
-       solanum-updates history [--json]
-                                    what was installed, updated and removed, and when
-       solanum-updates back DATE [--events]
-                                    go back to the restore point taken before that update
-       solanum-updates notes [--json]
-                                    what the last update of Solanum changed
-       solanum-updates restart [--json|later]
-                                    whether a restart would finish an update, and why
-       solanum-updates auto [on|off] [--events]
-       solanum-updates time [HH:MM|any] [--events]
-                                    updates that install on their own, and when
-       solanum-updates pause [WEEKS|off] [--events]
-                                    hold them for 1 to 5 weeks
-       solanum-updates mirror [URL] [--events]
-                                    where Debian's packages come from
-       solanum-updates allowed      whether an automatic update may start now";
+const PROGRAM: &str = "solanum-updates";
+const HELP: &str = "\
+solanum-updates: what waits to be updated, updating it, and what updates changed
 
-pub fn usage() -> ExitCode {
-    eprintln!("{}", t(USAGE, &[]));
+Usage: solanum-updates [COMMAND]
+
+  (no command)            open the Updates page in Settings, or in the terminal
+  --tui                   open it in this terminal
+
+Look
+  waiting                 what waits: Debian, Solanum, apps and firmware
+  history                 what was installed, updated and removed, and when
+  notes                   what the last update of Solanum changed
+  restart                 whether a restart would finish an update, and why
+
+Update
+  run                     everything but the firmware, after a restore point
+  run PART                only system, apps or firmware
+  back DATE               restore the system from before the update of DATE
+
+Updates that come by themselves
+  auto [on | off]         whether they do
+  time [HH:MM | any]      when they install
+  pause [WEEKS | off]     hold them for 1 to 5 weeks
+  allowed                 whether one may start now
+  mirror [ADDRESS]        where Debian's packages come from
+
+For other programs
+  --json                  waiting, history, notes and restart as JSON
+  --events                what a change does as it goes, a line of JSON each";
+
+fn misused(words: &[&str]) -> ExitCode {
+    print::misused(PROGRAM, &t(HELP, &[]), words);
     ExitCode::from(2)
 }
 
@@ -52,7 +61,7 @@ fn none() -> ExitCode {
     }
     match tui::usable() {
         true => page::open(),
-        false => usage(),
+        false => misused(&[]),
     }
 }
 
@@ -138,10 +147,13 @@ fn main() -> ExitCode {
         ["run", part @ ("system" | "apps" | "firmware")] => act::update(part, relayed),
         ["back", date] => act::back(date, relayed),
         [verb @ ("auto" | "time" | "pause" | "mirror"), value] => change(verb, value, relayed),
-        _ if relayed => usage(),
+        _ if relayed => misused(&words),
         [] => none(),
         ["--tui"] => page::open(),
-        ["-h" | "--help"] => said(&t(USAGE, &[])),
+        ["-h" | "--help"] => {
+            print::help(&t(HELP, &[]));
+            ExitCode::SUCCESS
+        }
         ["waiting"] => show::waiting(),
         ["waiting", "--json"] => show::waiting_json(),
         ["waiting", "--bar"] => tell::bar(),
@@ -155,6 +167,6 @@ fn main() -> ExitCode {
         [verb @ ("auto" | "time" | "pause" | "mirror")] => now(verb),
         ["allowed"] => allowed(),
         ["notice"] => tell::notice(),
-        _ => usage(),
+        _ => misused(&words),
     }
 }
