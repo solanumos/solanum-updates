@@ -1,10 +1,11 @@
-use std::io::{self, BufRead, IsTerminal, Write};
+use std::io::{self, BufRead, Write};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, ExitCode};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use solanum_common::events::{self, Ending, Event, Events, Kind};
+use solanum_common::print::{self, Told};
 use solanum_common::privilege::{self, DISMISSED, NOT_ALLOWED, Root};
 use solanum_common::words::t;
 use updates_model::history::History;
@@ -55,47 +56,30 @@ fn code(ending: &Ending) -> ExitCode {
 }
 
 struct Plain {
-    live: bool,
-    moving: bool,
+    told: Told,
     whole: bool,
 }
 
 impl Plain {
-    fn line(&mut self, text: &str, aside: bool) {
-        if self.moving {
-            print!("\r\x1b[K");
-            let _ = io::stdout().flush();
-            self.moving = false;
-        }
-        match aside {
-            true => eprintln!("{text}"),
-            false => println!("{text}"),
-        }
-    }
-
     fn heard(&mut self, event: &Event) {
+        if event.kind == Kind::Result {
+            self.whole &= event.items.last().is_some_and(|word| word == "PASS");
+        }
+        if self.told.heard(event) {
+            return;
+        }
         match event.kind {
-            Kind::Log | Kind::Done => {}
-            Kind::Progress if self.live && event.total > 0 => {
-                let percent = event.done * 100 / event.total;
-                print!("\r\x1b[K{percent:>3} %  {}", event.text);
-                let _ = io::stdout().flush();
-                self.moving = true;
-            }
-            Kind::Progress => {}
-            Kind::Result => {
-                self.whole &= event.items.last().is_some_and(|word| word == "PASS");
-                self.line(&event.text, false);
-            }
-            Kind::Warn | Kind::Fail => self.line(&event.text, true),
-            _ => self.line(&event.text, false),
+            Kind::Log | Kind::Done | Kind::Progress => {}
+            Kind::Warn | Kind::Fail => eprintln!("{}", event.text),
+            _ => println!("{}", event.text),
         }
     }
 
     fn asked(&mut self, event: &Event, started: &mut Events) {
-        self.line(&event.text, false);
+        self.told.still();
+        print::strong(&event.text);
         for (at, item) in event.items.iter().enumerate() {
-            self.line(&format!("  {}  {item}", at + 1), false);
+            println!("  {}  {item}", at + 1);
         }
         print!("{} ", t("Type a number and press Enter:", &[]));
         let _ = io::stdout().flush();
@@ -114,19 +98,18 @@ impl Plain {
     }
 
     fn interrupted(&mut self, spoke: bool) {
-        self.moving = self.live;
+        self.told.still();
         if spoke {
             let words =
                 "Stopping. Packages being changed now are finished first, so leave the computer on";
-            self.line(&t(words, &[]), true);
+            eprintln!("{}", t(words, &[]));
         }
     }
 }
 
 fn told(mut started: Events) -> Option<(Ending, bool)> {
     let mut plain = Plain {
-        live: io::stdout().is_terminal(),
-        moving: false,
+        told: Told::new(),
         whole: true,
     };
     let mut spoke = false;
@@ -144,7 +127,9 @@ fn told(mut started: Events) -> Option<(Ending, bool)> {
             false => plain.heard(&event),
         }
     }
-    Some((started.end(), plain.whole))
+    let ending = started.end();
+    plain.told.end(ending.ok());
+    Some((ending, plain.whole))
 }
 
 pub fn back(date: &str, relayed: bool) -> ExitCode {
