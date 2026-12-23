@@ -1,8 +1,9 @@
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use solanum_common::lock;
+use solanum_common::status::Status;
 use solanum_common::words::t;
+use solanum_common::{lock, print};
 use updates_model::history::{History, Run, What};
 use updates_model::news::{self, News};
 use updates_model::restart::{self, Restart};
@@ -59,18 +60,31 @@ pub fn automatic() -> String {
 pub fn waiting() -> ExitCode {
     let waiting = Waiting::read();
     for part in Part::ALL {
-        println!("{}: {}", part.label(), state(&waiting, part));
-        for one in waiting.part(part).into_iter().flatten().flatten() {
-            let line = format!("  {}  {}", one.name, one.change());
-            println!("{}", line.trim_end());
+        let head = format!("{}: {}", part.label(), state(&waiting, part));
+        let list = waiting.part(part).into_iter().flatten().flatten();
+        let rows: Vec<Vec<String>> = list
+            .map(|one| vec![one.name.clone(), one.change()])
+            .collect();
+        match rows.is_empty() {
+            true => print::line(0, &head),
+            false => print::strong(&head),
+        }
+        print::columns(2, &rows);
+    }
+    println!();
+    if let Some(run) = last(&History::read()) {
+        print::line(0, &t("Last updated %s", &[&time::when(run.at)]));
+    }
+    print::line(0, &automatic());
+    if let Some(words) = restart::read(me()).words() {
+        match print::lit() {
+            true => print::marked(Status::Warn, &words),
+            false => println!("{words}"),
         }
     }
-    if let Some(run) = last(&History::read()) {
-        println!("{}", t("Last updated %s", &[&time::when(run.at)]));
-    }
-    println!("{}", automatic());
-    if let Some(words) = restart::read(me()).words() {
-        println!("{words}");
+    if total(&waiting).is_some_and(|total| total > 0) {
+        let words = "solanum-updates run installs what waits, after a restore point";
+        print::line(0, &t(words, &[]));
     }
     let unread = |part: &Part| matches!(waiting.part(*part), Some(Err(_)));
     match Part::ALL.iter().any(unread) {
@@ -168,7 +182,7 @@ pub fn heading(run: &Run) -> String {
 
 pub fn back(point: u32) -> String {
     t(
-        "solanum-restore back %d goes back to before this",
+        "solanum-restore back %d restores the system from before this",
         &[&point],
     )
 }
@@ -184,13 +198,18 @@ pub fn history() -> ExitCode {
             t("Nothing was installed, updated or removed yet", &[])
         );
     }
-    for run in &history.runs {
-        println!("{}: {}", heading(run), run.summary());
-        for one in &run.packages {
-            println!("  {}  {}", one.name, one.changed());
+    for (at, run) in history.runs.iter().enumerate() {
+        if at > 0 {
+            println!();
         }
+        print::strong(&format!("{}: {}", heading(run), run.summary()));
+        let packages = run.packages.iter();
+        let rows: Vec<Vec<String>> = packages
+            .map(|one| vec![one.name.clone(), one.changed()])
+            .collect();
+        print::columns(2, &rows);
         if let Some(point) = run.point {
-            println!("  {}", back(point));
+            print::aside(2, &back(point));
         }
     }
     ExitCode::SUCCESS
@@ -234,8 +253,8 @@ pub fn notes_lines(history: &History) -> Option<(String, Vec<String>)> {
 pub fn notes() -> ExitCode {
     match notes_lines(&History::read()) {
         Some((title, lines)) => {
-            println!("{title}");
-            lines.iter().for_each(|line| println!("{line}"));
+            print::strong(&title);
+            lines.iter().for_each(|line| print::line(0, line));
         }
         None => println!("{}", t("No update has changed Solanum yet", &[])),
     }
@@ -266,7 +285,7 @@ pub fn notes_json() -> ExitCode {
 pub fn restart() -> ExitCode {
     let none = "No restart is needed: everything that was updated is in use";
     let words = restart::read(me()).words();
-    println!("{}", words.unwrap_or_else(|| t(none, &[])));
+    print::line(0, &words.unwrap_or_else(|| t(none, &[])));
     ExitCode::SUCCESS
 }
 
