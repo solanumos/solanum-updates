@@ -13,7 +13,7 @@ use updates_model::history::{History, Run};
 use updates_model::restart::{self, Restart};
 use updates_model::schedule::{self, ANY};
 use updates_model::waiting::{Part, Waiting, waits};
-use updates_model::{apps, firmware, looked, mirror, news, pause, system, time};
+use updates_model::{allowed, apps, firmware, looked, mirror, news, pause, system, time};
 
 use crate::act;
 use crate::show::{self, me};
@@ -28,6 +28,7 @@ struct Seen {
     restart: Restart,
     history: Option<History>,
     on: bool,
+    held: Option<String>,
     time: Option<String>,
     mirror: Option<String>,
     looks: u64,
@@ -59,8 +60,9 @@ impl Look {
 
     fn settings(&self) {
         let (on, time, mirror) = (schedule::on(), schedule::time(), mirror::now());
+        let held = allowed::held();
         let mut seen = self.seen();
-        (seen.on, seen.time, seen.mirror) = (on, time, mirror);
+        (seen.on, seen.time, seen.mirror, seen.held) = (on, time, mirror, held);
     }
 
     fn again(&self) {
@@ -276,12 +278,10 @@ fn switches(look: &Look, seen: &Seen) -> Vec<Row> {
         Some(pause) => t("Paused until %s", &[&time::date(pause.until)]),
         None => t("Updates you start yourself still run", &[]),
     };
+    let about = "Security fixes, Solanum and the apps, once a day while the computer is plugged in, after a restore point";
     let mut rows = vec![
         Row::toggle(&t("Update automatically", &[]), seen.on)
-            .help(&t(
-                "Security fixes, Solanum and the apps, once a day, after a restore point",
-                &[],
-            ))
+            .help(&seen.held.clone().unwrap_or_else(|| t(about, &[])))
             .on_change({
                 let change = change("auto");
                 move |value, screen| change(if value == "yes" { "on" } else { "off" }, screen)

@@ -5,7 +5,7 @@ use solanum_common::bus::Bus;
 use solanum_common::words::t;
 
 use crate::room::Place;
-use crate::{kernels, pause, room, time};
+use crate::{kernels, pause, power, room, schedule, time};
 
 pub const HELD: u8 = 75;
 const WENT_BACK: &str = "/run/solanum/restore-point";
@@ -34,6 +34,16 @@ pub fn metered() -> bool {
         Ok(value) => matches!(value, 1 | 3),
         Err(_) => Path::new(MANAGER_PROGRAM).exists(),
     }
+}
+
+pub fn held() -> Option<String> {
+    if !schedule::on() {
+        return None;
+    }
+    waits().or_else(|| {
+        let wait = "Updates wait until the computer is plugged in";
+        power::on_battery().then(|| t(wait, &[]))
+    })
 }
 
 pub fn waits() -> Option<String> {

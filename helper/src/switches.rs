@@ -22,7 +22,10 @@ pub fn auto(call: &Call) -> Done {
     say(
         Kind::Ok,
         &match on {
-            true => t("Updates install on their own, once a day", &[]),
+            true => t(
+                "Updates install on their own, once a day, while the computer is plugged in",
+                &[],
+            ),
             false => t("Updates wait until you start them", &[]),
         },
     );

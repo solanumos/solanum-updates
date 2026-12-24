@@ -9,7 +9,7 @@ use updates_model::looked::Old;
 use updates_model::news::{self, News};
 use updates_model::restart::{self, Restart};
 use updates_model::waiting::{Part, Waiting, waits};
-use updates_model::{Pending, firmware, later, pause, schedule, time};
+use updates_model::{Pending, allowed, firmware, later, pause, schedule, time};
 
 const COUNTED: [Part; 3] = [Part::Debian, Part::Solanum, Part::Apps];
 
@@ -61,9 +61,18 @@ pub fn automatic() -> String {
         let until = time::date(pause.until);
         return t("Automatic updates are paused until %s", &[&until]);
     }
+    if let Some(held) = allowed::held() {
+        return held;
+    }
     match schedule::time() {
-        Some(at) => t("Updates install on their own at %s", &[&at]),
-        None => t("Updates install on their own, once a day", &[]),
+        Some(at) => t(
+            "Updates install on their own at %s, while the computer is plugged in",
+            &[&at],
+        ),
+        None => t(
+            "Updates install on their own, once a day, while the computer is plugged in",
+            &[],
+        ),
     }
 }
 
@@ -197,6 +206,11 @@ pub fn waiting_json() -> ExitCode {
         "words": automatic(),
     });
     print(&shown)
+}
+
+pub fn held_json() -> ExitCode {
+    let held = allowed::held().map(|why| json!({"id": "held", "label": why}));
+    print(&json!({"held": held.into_iter().collect::<Vec<Value>>()}))
 }
 
 pub fn heading(run: &Run) -> String {

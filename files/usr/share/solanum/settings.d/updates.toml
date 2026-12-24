@@ -100,12 +100,27 @@ only = "point"
 run = ["solanum-updates", "back", "{id}", "--events"]
 events = true
 
+[[list]]
+name = "updates.held"
+page = "updates"
+section = "Automatic updates"
+after = "heading"
+label = "Not now"
+help = "Updates you start yourself still run"
+hide = true
+get = ["solanum-updates", "allowed", "--json"]
+at = "held"
+
+[list.item]
+id = "id"
+label = "label"
+
 [[row]]
 name = "updates.automatic"
 page = "updates"
 section = "Automatic updates"
 label = "Update automatically"
-help = "Debian's security fixes, SolanumOS and the apps, once a day, with a restore point before"
+help = "Debian's security fixes, SolanumOS and the apps, once a day while the computer is plugged in, with a restore point before"
 keywords = ["unattended", "security", "background"]
 kind = "toggle"
 whose = "computer"

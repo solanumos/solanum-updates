@@ -40,7 +40,7 @@ Updates that come by themselves
   mirror [ADDRESS]        where Debian's packages come from
 
 For other programs
-  --json                  waiting, history, notes and restart as JSON
+  --json                  waiting, history, notes, restart, allowed as JSON
   --events                what a change does as it goes, a line of JSON each";
 
 fn misused(words: &[&str]) -> ExitCode {
@@ -166,6 +166,7 @@ fn main() -> ExitCode {
         ["restart", "later"] => show::restart_later(),
         [verb @ ("auto" | "time" | "pause" | "mirror")] => now(verb),
         ["allowed"] => allowed(),
+        ["allowed", "--json"] => show::held_json(),
         ["notice"] => tell::notice(),
         _ => misused(&words),
     }
