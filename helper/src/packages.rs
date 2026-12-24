@@ -176,6 +176,7 @@ pub fn update(caller: &Caller) -> Result<(), Trouble> {
         return Ok(());
     };
     room::enough()?;
+    room::charged()?;
     downloaded()?;
     match point::ready() {
         Ok(None) => {}

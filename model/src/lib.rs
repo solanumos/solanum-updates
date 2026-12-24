@@ -15,6 +15,7 @@ pub mod mirror;
 pub mod news;
 pub mod pause;
 pub mod points;
+pub mod power;
 pub mod programs;
 pub mod restart;
 pub mod room;
