@@ -1,3 +1,4 @@
+use std::env;
 use std::time::Duration;
 
 use solanum_common::apt::Run;
@@ -13,6 +14,8 @@ use crate::{lists, needed, point, room};
 
 const LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
 const FINISHING: Duration = Duration::from_secs(30 * 60);
+const SETTINGS: &str = "APT_CONFIG";
+const DOWNLOAD: &str = "/usr/share/solanum/updates/download.conf";
 const FINISH: [&str; 5] = [
     "dpkg",
     "--force-confdef",
@@ -121,6 +124,28 @@ fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trou
     Ok(Some(planned))
 }
 
+fn downloaded() -> Result<(), Trouble> {
+    unsafe { env::set_var(SETTINGS, DOWNLOAD) };
+    let mut why = String::new();
+    let done = Run::new().upgrade().within(LIMIT).run(
+        |event| match event.kind {
+            Kind::Fail => why = event.text,
+            Kind::Ok => {}
+            _ => events::send(&event),
+        },
+        events::stopped,
+    );
+    unsafe { env::remove_var(SETTINGS) };
+    match done {
+        Ok(()) => Ok(()),
+        Err(ending) if ending.stopped => Err(Trouble::Stopped),
+        Err(_) => {
+            let failed = "The packages couldn't be downloaded, so nothing changed: %s";
+            Err(t(failed, &[&why]).into())
+        }
+    }
+}
+
 fn upgrade(caller: &Caller, point: Option<u32>) -> Result<(), Trouble> {
     let before = Session::read(caller);
     if let Some(point) = point {
@@ -151,6 +176,7 @@ pub fn update(caller: &Caller) -> Result<(), Trouble> {
         return Ok(());
     };
     room::enough()?;
+    downloaded()?;
     match point::ready() {
         Ok(None) => {}
         Ok(Some(why)) => {
