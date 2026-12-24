@@ -10,6 +10,7 @@ pub const ANY: &str = "any";
 const UNITS: &str = "/etc/systemd/system";
 const FILE: &str = "solanum.conf";
 const DAILY: &str = "OnCalendar=*-*-* ";
+const HOURLY: &str = "..23";
 const LIMIT: u64 = 20;
 const MOST: u64 = 64 << 10;
 
@@ -28,7 +29,10 @@ pub fn path(timer: &str) -> PathBuf {
 }
 
 pub fn text(time: &str) -> String {
-    format!("[Timer]\nOnCalendar=\n{DAILY}{time}\nRandomizedDelaySec=15m\nPersistent=true\n")
+    let (hour, minute) = time.split_once(':').unwrap_or((time, "00"));
+    format!(
+        "[Timer]\nOnCalendar=\n{DAILY}{hour}{HOURLY}:{minute}\nRandomizedDelaySec=15m\nPersistent=true\n"
+    )
 }
 
 pub fn time() -> Option<String> {
@@ -37,7 +41,8 @@ pub fn time() -> Option<String> {
         .lines()
         .filter_map(|line| line.strip_prefix(DAILY))
         .last()?;
-    clock(last).then(|| last.to_string())
+    let time = last.replacen(HOURLY, "", 1);
+    clock(&time).then_some(time)
 }
 
 pub fn on() -> bool {
