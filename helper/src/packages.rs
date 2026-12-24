@@ -175,7 +175,7 @@ pub fn update(caller: &Caller) -> Result<(), Trouble> {
     let Some(known) = planned(None, whole)? else {
         return Ok(());
     };
-    room::enough()?;
+    room::enough(&known)?;
     room::charged()?;
     downloaded()?;
     match point::ready() {

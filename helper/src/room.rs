@@ -6,7 +6,7 @@ use solanum_common::words::t;
 use updates_model::kernels;
 use updates_model::power;
 use updates_model::room::{self, Place};
-use updates_model::system::bare;
+use updates_model::system::{Planned, bare};
 
 use crate::work::{Trouble, agreed, changed, choose, say};
 
@@ -97,12 +97,13 @@ pub fn charged() -> Result<(), Trouble> {
     agreed(&t("Update on this little battery?", &[]), &anyway)
 }
 
-pub fn enough() -> Result<(), Trouble> {
-    let Some(place) = room::tight() else {
+pub fn enough(planned: &Planned) -> Result<(), Trouble> {
+    let wanted = room::wanted(planned);
+    let Some(place) = room::tight(wanted) else {
         return Ok(());
     };
     cleared(&place)?;
-    let Some(place) = room::tight() else {
+    let Some(place) = room::tight(wanted) else {
         return Ok(());
     };
     let risk = t(
