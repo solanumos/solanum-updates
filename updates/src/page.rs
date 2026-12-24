@@ -186,29 +186,42 @@ fn open_run(screen: &mut Screen, run: &Run) {
     show(screen, page.fill(move || rows.clone()));
 }
 
-fn open_history(look: &Look, screen: &mut Screen) {
-    let mut rows = Vec::new();
-    if let Some(history) = &look.seen().history {
-        if let Some(why) = history.problems.first() {
-            screen.told(Status::Warn, why);
-        }
-        for run in &history.runs {
-            let what = format!("{}: {}", run.label(), run.summary());
-            let run = run.clone();
-            let row = Row::opens(&what).detail(&print::when(run.at));
-            rows.push(row.on_change(move |_, screen| open_run(screen, &run)));
-        }
-    }
-    if rows.is_empty() {
+fn past_rows(look: &Look) -> Vec<Row> {
+    let seen = look.seen();
+    let Some(history) = &seen.history else {
+        return vec![Row::note(&t("Looking", &[]), "")];
+    };
+    if history.runs.is_empty() {
         let none = "Nothing was installed, updated or removed yet";
-        rows.push(Row::note(&t(none, &[]), ""));
+        return vec![Row::note(&t(none, &[]), "")];
     }
-    let page = Page::new(&t("Past updates", &[]));
-    show(screen, page.fill(move || rows.clone()));
+    let row = |run: &Run| {
+        let what = format!("{}: {}", run.label(), run.summary());
+        let run = run.clone();
+        let row = Row::opens(&what).detail(&print::when(run.at));
+        row.on_change(move |_, screen| open_run(screen, &run))
+    };
+    history.runs.iter().map(row).collect()
+}
+
+fn open_history(look: &Look, screen: &mut Screen) {
+    let problem = look.seen().history.as_ref().and_then(|history| {
+        let why = history.problems.first();
+        why.cloned()
+    });
+    if let Some(why) = problem {
+        screen.told(Status::Warn, &why);
+    }
+    let look = look.clone();
+    let page = Page::new(&t("Past updates", &[])).every(TICK);
+    show(screen, page.fill(move || past_rows(&look)));
 }
 
 fn open_notes(look: &Look, screen: &mut Screen) {
-    let notes = look.seen().history.as_ref().and_then(show::notes_lines);
+    let notes = match &look.seen().history {
+        Some(history) => show::notes_lines(history),
+        None => return screen.notice(&t("Still looking. Try again in a moment", &[])),
+    };
     match notes {
         Some((title, lines)) => {
             let _ = screen.view(&title, &lines);
