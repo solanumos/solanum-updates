@@ -6,6 +6,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
+ExecCondition=-/usr/lib/apt/apt-helper wait-online
 ExecCondition=/usr/bin/systemctl is-enabled --quiet apt-daily-upgrade.timer
 ExecCondition=/bin/sh -c '/usr/bin/solanum-updates allowed; [ "$$?" -ne 75 ]'
 ExecStart=/usr/bin/flatpak update --system --noninteractive --assumeyes
