@@ -1,0 +1,13 @@
+[Unit]
+Description=Update Flatpak apps
+ConditionPathExists=/usr/bin/flatpak
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/systemctl is-enabled --quiet apt-daily-upgrade.timer
+ExecCondition=/bin/sh -c '/usr/bin/solanum-updates allowed; [ "$$?" -ne 75 ]'
+ExecStart=/usr/bin/flatpak update --system --noninteractive --assumeyes
+Nice=19
+IOSchedulingClass=idle

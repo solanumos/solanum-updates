@@ -1,0 +1,9 @@
+[Unit]
+Description=Say when a restart would finish an update, or new firmware waits
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+ExitType=cgroup
+ExecStart=/usr/bin/solanum-updates notice
