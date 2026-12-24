@@ -1,5 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub use solanum_common::clock::when;
 use solanum_common::words::t;
 
 const MONTHS: [&str; 12] = [
@@ -104,10 +105,4 @@ pub fn date(at: i64) -> String {
         month(&parts),
         parts.tm_year + 1900
     )
-}
-
-pub fn when(at: i64) -> String {
-    let parts = local(at);
-    let clock = format!("{:02}:{:02}", parts.tm_hour, parts.tm_min);
-    t("%s at %s", &[&date(at), &clock])
 }
