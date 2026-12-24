@@ -62,7 +62,7 @@ fn flatpaks(call: &Call) -> Result<(), Trouble> {
 pub fn all(call: &Call) -> Done {
     packages::here()?;
     requested(call);
-    let _awake = awake();
+    awake();
     let system = system(call);
     let apps = match system {
         Err(Trouble::Declined | Trouble::Stopped | Trouble::Over) => Ok(()),
@@ -78,18 +78,18 @@ pub fn all(call: &Call) -> Done {
 pub fn only_system(call: &Call) -> Done {
     packages::here()?;
     requested(call);
-    let _awake = awake();
+    awake();
     ended(&[system(call)], call.caller.uid)
 }
 
 pub fn only_apps(call: &Call) -> Done {
     packages::here()?;
-    let _awake = awake();
+    awake();
     ended(&[flatpaks(call)], call.caller.uid)
 }
 
 pub fn only_firmware(_: &Call) -> Done {
-    let _awake = awake();
+    awake();
     let restart = match firmware::update() {
         Ok(restart) => restart,
         Err(Trouble::Failed(why)) => {

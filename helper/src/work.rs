@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -27,6 +28,7 @@ const UNASKED: [&str; 5] = [
 const LOGIND: &str = "org.freedesktop.login1";
 const LOGIND_PATH: &str = "/org/freedesktop/login1";
 const MANAGER: &str = "org.freedesktop.login1.Manager";
+static AWAKE: Mutex<Option<OwnedFd>> = Mutex::new(None);
 const HELD_OFF: &str = "sleep:shutdown:handle-lid-switch";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,7 +89,12 @@ pub fn stopped() -> Trouble {
 }
 
 pub fn choose(question: &str, items: &[&str]) -> Result<String, Trouble> {
-    match events::ask(&Event::new(Kind::Choose, question).with(items)) {
+    let held = hands().take().is_some();
+    let answer = events::ask(&Event::new(Kind::Choose, question).with(items));
+    if held {
+        awake();
+    }
+    match answer {
         Answer::Given(item) => Ok(item),
         Answer::Stopped => Err(stopped()),
     }
@@ -102,17 +109,21 @@ pub fn agreed(question: &str, yes: &str) -> Result<(), Trouble> {
     Err(Trouble::Declined)
 }
 
-pub fn awake() -> Option<OwnedFd> {
+fn hands() -> MutexGuard<'static, Option<OwnedFd>> {
+    AWAKE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn awake() {
     let why = t("Updating this computer", &[]);
     let body = (HELD_OFF, "solanum-updates", why.as_str(), "block");
     let held =
         Bus::system().and_then(|bus| bus.call(LOGIND, LOGIND_PATH, MANAGER, "Inhibit", &body));
-    held.inspect_err(|error| {
-        log::warn(format_args!(
+    match held {
+        Ok(held) => *hands() = Some(held),
+        Err(error) => log::warn(format_args!(
             "the computer may sleep while it updates: {error}"
-        ));
-    })
-    .ok()
+        )),
+    }
 }
 
 pub fn hold() -> Result<Held, Trouble> {
