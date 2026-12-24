@@ -28,6 +28,12 @@ pub fn write(why: &[String]) -> io::Result<()> {
     files::install(&file(), text.as_bytes(), 0o600)
 }
 
+pub fn told_already(why: &[String]) -> bool {
+    let text = fs::read_to_string(file()).unwrap_or_default();
+    text.split_once('\n')
+        .is_some_and(|(_, rest)| rest == told(why))
+}
+
 pub fn waits(why: &[String]) -> bool {
     let text = fs::read_to_string(file()).unwrap_or_default();
     let Some((at, rest)) = text.split_once('\n') else {

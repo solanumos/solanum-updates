@@ -66,9 +66,41 @@ fn restarting() {
     }
 }
 
+fn log_out_notice(bus: &Bus, programs: &[String], words: &str) {
+    if programs.is_empty() || later::told_already(programs) {
+        return;
+    }
+    let hint = t("Save your work, then click to log out.", &[]);
+    let notice = Notice::new(
+        APP,
+        &t("SolanumOS was updated", &[]),
+        &format!("{words} {hint}"),
+    )
+    .action("default", &t("Log out", &[]))
+    .seconds(0);
+    match Dunst::new(bus).ask(&notice, WAIT) {
+        Ok(answer) => {
+            if let Err(error) = later::write(programs) {
+                log::warn(format_args!("that you were told can't be kept: {error}"));
+            }
+            let args = ["confirm", "Log out", "swaymsg", "exit"];
+            if matches!(answer, Answer::Clicked(_))
+                && run::detach("solanum-launcher", &args).is_err()
+            {
+                page();
+            }
+        }
+        Err(error) => log::warn(format_args!("the log out notice can't be shown: {error}")),
+    }
+}
+
 fn restart_notice(bus: &Bus) {
     let restart = restart::read(me());
-    if !restart.needed() || later::waits(&restart.why) {
+    if !restart.needed() {
+        let words = restart.words().unwrap_or_default();
+        return log_out_notice(bus, &restart.programs, &words);
+    }
+    if later::waits(&restart.why) {
         return;
     }
     let hint = t(
