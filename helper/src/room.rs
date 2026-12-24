@@ -11,7 +11,9 @@ use crate::work::{Trouble, agreed, changed, choose, say};
 
 const ASKING: u64 = 120;
 const REMOVING: Duration = Duration::from_secs(30 * 60);
-const PURGE: [&str; 7] = [
+const PURGE: [&str; 9] = [
+    "env",
+    "SOLANUM_POINT=no",
     "apt-get",
     "-y",
     "-o",

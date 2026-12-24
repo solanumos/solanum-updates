@@ -86,6 +86,9 @@ fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trou
 
 fn upgrade(caller: &Caller, point: Option<u32>) -> Result<(), Trouble> {
     let before = Session::read(caller);
+    if let Some(point) = point {
+        point::handed(point);
+    }
     let run = Run::new().upgrade().within(LIMIT);
     let done = run.run(|event| events::send(&event), events::stopped);
     if done.as_ref().is_err_and(|ending| ending.stopped) {

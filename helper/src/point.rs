@@ -1,20 +1,17 @@
+use std::env;
 use std::fs;
 use std::path::Path;
 
 use solanum_common::events::{self, Kind};
-use solanum_common::log;
 use solanum_common::privilege;
-use solanum_common::run::Limit;
 use solanum_common::words::t;
-use updates_model::time;
 
 use crate::work::{Trouble, agreed, say};
 
 const RESTORE: &str = "restore";
 const CONFIG: &str = "/etc/snapper/configs/root";
 const DEFAULTS: &str = "/etc/default/snapper";
-const BUS: &str = "/run/dbus/system_bus_socket";
-const LIMIT: u64 = 120;
+const HANDED: &str = "SOLANUM_POINT";
 
 fn off() -> bool {
     let text = fs::read_to_string(DEFAULTS).unwrap_or_default();
@@ -47,23 +44,8 @@ pub fn ready() -> Result<Option<String>, String> {
     }
 }
 
-fn bounded(number: u32) {
-    let number = number.to_string();
-    let mut args = vec!["-c", "root", "modify"];
-    args.extend(["--cleanup-algorithm", "number"]);
-    args.extend(["--userdata", "important=yes", &number]);
-    if !Path::new(BUS).exists() {
-        args.insert(0, "--no-dbus");
-    }
-    let done = Limit::secs(LIMIT).english().capture("snapper", &args);
-    let why = match done {
-        Ok(output) if output.ok() => return,
-        Ok(output) => output.errors().trim().to_string(),
-        Err(error) => error.to_string(),
-    };
-    log::warn(format_args!(
-        "restore point {number} stays until it's deleted by hand: {why}"
-    ));
+pub fn handed(number: u32) {
+    unsafe { env::set_var(HANDED, number.to_string()) };
 }
 
 fn number(text: &str) -> Option<u32> {
@@ -71,9 +53,9 @@ fn number(text: &str) -> Option<u32> {
         .find_map(|digits| digits.parse().ok())
 }
 
-fn asked(words: &str) -> Result<Option<u32>, String> {
+fn asked(packages: usize) -> Result<Option<u32>, String> {
     let mut started = privilege::root(RESTORE)
-        .verb("take", &[words])
+        .verb("before", &[&packages.to_string()])
         .run()
         .map_err(|error| t("Can't start restore-helper: %s", &[&error]))?;
     let (mut taken, mut why) = (None, None);
@@ -95,13 +77,8 @@ fn asked(words: &str) -> Result<Option<u32>, String> {
 }
 
 pub fn take(packages: usize) -> Result<Option<u32>, Trouble> {
-    let day = time::day(time::now());
-    let words = t("Before the update of %s, %d packages", &[&day, &packages]);
-    let why = match asked(&words) {
-        Ok(Some(number)) => {
-            bounded(number);
-            return Ok(Some(number));
-        }
+    let why = match asked(packages) {
+        Ok(Some(number)) => return Ok(Some(number)),
         Ok(None) => t("restore-helper didn't say which restore point it took", &[]),
         Err(why) => why,
     };
