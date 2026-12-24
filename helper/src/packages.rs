@@ -77,7 +77,7 @@ fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trou
         let names = restart::spoken(&names);
         say(Kind::Warn, &t("This update removes %s", &[&names]));
         agreed(
-            &t("Update, and let it remove packages?", &[]),
+            &t("Update, and let it remove %s?", &[&names]),
             &t("Update", &[]),
         )?;
     }

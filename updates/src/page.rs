@@ -223,9 +223,15 @@ fn restart_now(screen: &mut Screen, words: &str) {
     ];
     let yes = t("Restart now", &[]);
     if let Ok(true) = screen.confirm(&t("Restart the computer?", &[]), &lines, &yes) {
-        if let Err(error) = screen.hand(Command::new("systemctl").arg("reboot")) {
-            screen.told(Status::Fail, &t("systemctl can't start: %s", &[&error]));
-        }
+        let why = match screen.hand(Command::new("systemctl").arg("reboot")) {
+            Ok(status) if status.success() => return,
+            Ok(_) => t(
+                "The computer can't restart now. systemctl reboot in a terminal says why",
+                &[],
+            ),
+            Err(error) => t("systemctl can't start: %s", &[&error]),
+        };
+        screen.told(Status::Fail, &why);
     }
 }
 
@@ -311,6 +317,7 @@ fn part_row(look: &Look, seen: &Seen, part: Part) -> Row {
 fn everything(seen: &Seen) -> String {
     match show::total(&seen.waiting) {
         None => t("Looking", &[]),
+        Some(0) if show::unread(&seen.waiting) => t("Not known", &[]),
         Some(0) => t("Nothing waits", &[]),
         Some(count) => waits(count),
     }
