@@ -4,7 +4,8 @@ use std::path::Path;
 use solanum_common::bus::Bus;
 use solanum_common::words::t;
 
-use crate::{pause, time};
+use crate::room::Place;
+use crate::{kernels, pause, room, time};
 
 pub const HELD: u8 = 75;
 const WENT_BACK: &str = "/run/solanum/restore-point";
@@ -46,5 +47,10 @@ pub fn waits() -> Option<String> {
         let until = time::date(pause.until);
         return Some(t("Updates wait: they're paused until %s", &[&until]));
     }
-    metered().then(|| t("Updates wait: this connection is metered", &[]))
+    if metered() {
+        return Some(t("Updates wait: this connection is metered", &[]));
+    }
+    let clears = |place: &Place| place.path == "/boot" && !kernels::spare().is_empty();
+    let tight = room::tight(0).filter(|place| !clears(place))?;
+    Some(t("Updates wait: %s", &[&tight.words()]))
 }
