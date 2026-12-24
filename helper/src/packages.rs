@@ -21,6 +21,21 @@ const FINISH: [&str; 5] = [
     "-a",
 ];
 
+const MEND: [&str; 12] = [
+    "apt-get",
+    "-y",
+    "-o",
+    "Dpkg::Use-Pty=0",
+    "-o",
+    "DPkg::Lock::Timeout=600",
+    "-o",
+    "Dpkg::Options::=--force-confdef",
+    "-o",
+    "Dpkg::Options::=--force-confold",
+    "--fix-broken",
+    "install",
+];
+
 pub fn here() -> Result<(), Trouble> {
     if allowed::went_back() {
         let first = "You went back to an earlier restore point, so restart before you update";
@@ -30,16 +45,38 @@ pub fn here() -> Result<(), Trouble> {
     Ok(())
 }
 
+fn mended() -> Result<bool, Trouble> {
+    lists::refresh()?;
+    let Ok(planned) = system::mending() else {
+        return Ok(false);
+    };
+    let lost = needed::kept(&planned.removed);
+    if !lost.is_empty() {
+        return Err(t(
+            "Finishing what dpkg left undone would remove %s, which this computer needs, so nothing was updated. apt-get -s --fix-broken install shows why",
+            &[&lost.join(", ")],
+        )
+        .into());
+    }
+    if !planned.removed.is_empty() {
+        let names: Vec<&str> = planned.removed.iter().map(String::as_str).collect();
+        let ask = "Remove %s to finish what dpkg left undone?";
+        agreed(&t(ask, &[&restart::spoken(&names)]), &t("Remove", &[]))?;
+    }
+    say(Kind::Busy, &t("Finishing what dpkg left undone", &[]));
+    Ok(changed(&MEND, FINISHING) && !Run::new().interrupted())
+}
+
 fn finish() -> Result<(), Trouble> {
     if !Run::new().interrupted() {
         return Ok(());
     }
     say(Kind::Busy, &t("Finishing what dpkg left undone", &[]));
-    if changed(&FINISH, FINISHING) {
+    if changed(&FINISH, FINISHING) || mended()? {
         say(Kind::Ok, &t("Finished what dpkg left undone", &[]));
         return Ok(());
     }
-    let failed = "Finishing what dpkg left undone failed, so nothing was updated. sudo dpkg --configure -a says why";
+    let failed = "Finishing what dpkg left undone failed, so nothing was updated. sudo apt-get --fix-broken install says why";
     say(Kind::Fail, &t(failed, &[]));
     Err(Trouble::Over)
 }

@@ -68,10 +68,18 @@ fn read(text: &str) -> Planned {
 }
 
 pub fn planned() -> Result<Planned, String> {
+    plan(&["-s", "full-upgrade"])
+}
+
+pub fn mending() -> Result<Planned, String> {
+    plan(&["-s", "--fix-broken", "install"])
+}
+
+fn plan(args: &[&str]) -> Result<Planned, String> {
     let output = Limit::secs(LIMIT)
         .most(MOST)
         .english()
-        .capture("apt-get", &["-s", "full-upgrade"])
+        .capture("apt-get", args)
         .map_err(|error| t("apt-get can't start: %s", &[&error]))?;
     if output.timed_out {
         return Err(t("apt-get took longer than two minutes", &[]));
