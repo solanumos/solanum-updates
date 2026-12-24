@@ -11,7 +11,7 @@ use updates_model::restart::{self, Restart};
 use updates_model::waiting::{Part, Waiting, waits};
 use updates_model::{Pending, allowed, firmware, later, pause, schedule, time};
 
-const COUNTED: [Part; 3] = [Part::Debian, Part::Solanum, Part::Apps];
+pub const COUNTED: [Part; 3] = [Part::Debian, Part::Solanum, Part::Apps];
 
 pub fn me() -> u32 {
     unsafe { libc::getuid() }

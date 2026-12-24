@@ -13,6 +13,7 @@ use solanum_common::{fs as files, log, paths, run};
 use updates_model::waiting::{Part, Waiting, waits};
 use updates_model::{allowed, apps, firmware, later, restart, system, time};
 
+use crate::due;
 use crate::show::me;
 
 const APP: &str = "Updates";
@@ -99,7 +100,44 @@ fn keep(path: PathBuf, text: &str) -> io::Result<()> {
 
 fn kept(done: io::Result<()>) {
     if let Err(error) = done {
-        log::warn(format_args!("the firmware notice can't be noted: {error}"));
+        log::warn(format_args!("a notice can't be noted: {error}"));
+    }
+}
+
+fn first_today(name: &str) -> bool {
+    let checked = paths::runtime().join("updates").join(name);
+    let today = time::date(time::now());
+    if fs::read_to_string(&checked).is_ok_and(|day| day == today) {
+        return false;
+    }
+    kept(keep(checked, &today));
+    true
+}
+
+fn waiting_notice(bus: &Bus) {
+    if !first_today("waiting-checked") {
+        return;
+    }
+    let (seen, words) = due::look();
+    kept(keep(due::file(), &seen.text()));
+    let Some((title, body)) = words else {
+        return;
+    };
+    let notice = Notice::new(APP, &title, &marked(&body))
+        .action("default", &t("See them", &[]))
+        .seconds(0);
+    let told = due::Seen {
+        told: time::now(),
+        ..seen
+    };
+    match Dunst::new(bus).ask(&notice, WAIT) {
+        Ok(answer) => {
+            kept(keep(due::file(), &told.text()));
+            if matches!(answer, Answer::Clicked(_)) {
+                page();
+            }
+        }
+        Err(error) => log::warn(format_args!("the updates notice can't be shown: {error}")),
     }
 }
 
@@ -158,6 +196,7 @@ pub fn notice() -> ExitCode {
     thread::scope(|scope| {
         scope.spawn(|| restart_notice(&bus));
         scope.spawn(|| firmware_notice(&bus));
+        scope.spawn(|| waiting_notice(&bus));
     });
     ExitCode::SUCCESS
 }
