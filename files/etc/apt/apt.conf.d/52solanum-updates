@@ -3,3 +3,4 @@ APT::Periodic::Unattended-Upgrade "1";
 APT::Keep-Downloaded-Packages "false";
 Unattended-Upgrade::Origins-Pattern:: "origin=Solanum";
 Unattended-Upgrade::MinimalSteps "false";
+APT::Update::Post-Invoke-Success { "touch /var/lib/apt/periodic/update-success-stamp 2>/dev/null || true"; };

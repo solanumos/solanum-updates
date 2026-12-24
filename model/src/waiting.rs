@@ -2,6 +2,7 @@ use std::thread;
 
 use solanum_common::words::t;
 
+use crate::looked::{self, Old};
 use crate::system::Planned;
 use crate::{Pending, apps, firmware, system};
 
@@ -18,6 +19,7 @@ pub enum Part {
 #[derive(Clone, Debug, Default)]
 pub struct Waiting {
     pub system: Option<Read<Planned>>,
+    pub old: Option<Old>,
     pub apps: Option<Read<Vec<Pending>>>,
     pub firmware: Option<Read<Vec<Pending>>>,
 }
@@ -78,6 +80,7 @@ impl Waiting {
         let mut waiting = Waiting::default();
         thread::scope(|scope| {
             scope.spawn(|| waiting.system = Some(system::planned()));
+            scope.spawn(|| waiting.old = looked::old());
             scope.spawn(|| waiting.apps = Some(apps::waiting()));
             scope.spawn(|| waiting.firmware = Some(firmware::waiting()));
         });
@@ -95,6 +98,12 @@ impl Waiting {
             Part::Apps => listed(&self.apps),
             Part::Firmware => listed(&self.firmware),
         }
+    }
+
+    pub fn stale(&self, part: Part) -> Option<Old> {
+        let system = matches!(part, Part::Debian | Part::Solanum);
+        let none = matches!(self.part(part), Some(Ok([])));
+        self.old.filter(|_| system && none)
     }
 
     pub fn count(&self, part: Part) -> usize {

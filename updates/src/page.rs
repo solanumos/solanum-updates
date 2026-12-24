@@ -13,7 +13,7 @@ use updates_model::history::{History, Run};
 use updates_model::restart::{self, Restart};
 use updates_model::schedule::{self, ANY};
 use updates_model::waiting::{Part, Waiting, waits};
-use updates_model::{apps, firmware, mirror, news, pause, system, time};
+use updates_model::{apps, firmware, looked, mirror, news, pause, system, time};
 
 use crate::act;
 use crate::show::{self, me};
@@ -70,8 +70,10 @@ impl Look {
             seen.looks += 1;
             seen.looks
         };
-        self.read(at, system::planned, |seen, read| {
+        let system = || (system::planned(), looked::old());
+        self.read(at, system, |seen, (read, old)| {
             seen.waiting.system = Some(read);
+            seen.waiting.old = old;
         });
         self.read(at, apps::waiting, |seen, read| {
             seen.waiting.apps = Some(read);
@@ -318,7 +320,10 @@ fn everything(seen: &Seen) -> String {
     match show::total(&seen.waiting) {
         None => t("Looking", &[]),
         Some(0) if show::unread(&seen.waiting) => t("Not known", &[]),
-        Some(0) => t("Nothing waits", &[]),
+        Some(0) => match seen.waiting.stale(Part::Debian) {
+            Some(old) => old.state(),
+            None => t("Nothing waits", &[]),
+        },
         Some(count) => waits(count),
     }
 }

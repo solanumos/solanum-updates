@@ -22,7 +22,7 @@ pub fn bar() -> ExitCode {
     let waiting = Waiting {
         system: Some(system::planned()),
         apps: Some(apps::waiting()),
-        firmware: None,
+        ..Waiting::default()
     };
     let parts: Vec<(Part, usize)> = [Part::Debian, Part::Solanum, Part::Apps]
         .into_iter()

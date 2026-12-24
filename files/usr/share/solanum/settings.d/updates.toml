@@ -51,6 +51,7 @@ keywords = ["upgrade", "apt", "flatpak", "firmware", "update now", "install"]
 empty = "Nothing waits: everything is up to date"
 get = ["solanum-updates", "waiting", "--json"]
 at = "parts"
+why = "why"
 
 [list.item]
 id = "id"

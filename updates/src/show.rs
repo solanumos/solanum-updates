@@ -5,6 +5,7 @@ use solanum_common::status::Status;
 use solanum_common::words::t;
 use solanum_common::{lock, print};
 use updates_model::history::{History, Run, What};
+use updates_model::looked::Old;
 use updates_model::news::{self, News};
 use updates_model::restart::{self, Restart};
 use updates_model::waiting::{Part, Waiting, waits};
@@ -29,7 +30,10 @@ pub fn state(waiting: &Waiting, part: Part) -> String {
     match waiting.part(part) {
         None => t("Looking", &[]),
         Some(Err(why)) => t("Couldn't be read: %s", &[&why]),
-        Some(Ok([])) => t("Up to date", &[]),
+        Some(Ok([])) => match waiting.stale(part) {
+            Some(old) => old.state(),
+            None => t("Up to date", &[]),
+        },
         Some(Ok(list)) => waits(list.len()),
     }
 }
@@ -138,6 +142,18 @@ fn parts(waiting: &Waiting) -> Value {
     Value::Array(all.into_iter().flatten().collect())
 }
 
+fn why(waiting: &Waiting) -> Option<String> {
+    let unread = |part: &Part| match waiting.part(*part) {
+        Some(Err(why)) => Some(t("%s couldn't be read: %s", &[&part.label(), &why])),
+        _ => None,
+    };
+    let nothing = Part::ALL.iter().all(|part| waiting.count(*part) == 0);
+    let old = || waiting.stale(Part::Debian).map(Old::words);
+    nothing
+        .then(|| COUNTED.iter().find_map(unread).or_else(old))
+        .flatten()
+}
+
 fn notices(restart: &Restart) -> Value {
     let show = restart.needed() && !later::waits(&restart.why);
     match restart.words().filter(|_| show) {
@@ -165,6 +181,7 @@ pub fn waiting_json() -> ExitCode {
         }
     }
     shown["parts"] = parts(&waiting);
+    shown["why"] = json!(why(&waiting));
     let removed = waiting.system.and_then(Result::ok);
     shown["removed"] = json!(removed.map(|planned| planned.removed).unwrap_or_default());
     shown["last"] = json!(last(&History::read()).map(|run| time::stamp(run.at)));

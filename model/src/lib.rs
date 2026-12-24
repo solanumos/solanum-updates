@@ -10,6 +10,7 @@ pub mod flatpaklog;
 pub mod history;
 pub mod kernels;
 pub mod later;
+pub mod looked;
 pub mod mirror;
 pub mod news;
 pub mod pause;
