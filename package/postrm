@@ -1,7 +1,10 @@
 #!/bin/sh
 set -e
 if [ "$1" = purge ]; then
-  rm -f "$DPKG_ROOT/etc/solanum/updates-paused" "$DPKG_ROOT/var/lib/solanum-updates/apps"
+  rm -f "$DPKG_ROOT/etc/solanum/updates-paused"
+  for file in apps ended failed; do
+    rm -f "$DPKG_ROOT/var/lib/solanum-updates/$file"
+  done
   for timer in apt-daily-upgrade solanum-flatpak-update; do
     folder="$DPKG_ROOT/etc/systemd/system/$timer.timer.d"
     rm -f "$folder/solanum.conf"
