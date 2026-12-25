@@ -79,6 +79,9 @@ fn finish() -> Result<(), Trouble> {
         say(Kind::Ok, &t("Finished what dpkg left undone", &[]));
         return Ok(());
     }
+    if system::planned().is_ok_and(|planned| planned.count() > 0) {
+        return Ok(());
+    }
     let failed = "Finishing what dpkg left undone failed, so nothing was updated. sudo apt-get --fix-broken install says why";
     say(Kind::Fail, &t(failed, &[]));
     Err(Trouble::Over)
