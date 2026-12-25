@@ -173,6 +173,14 @@ pub fn parts(waiting: &Waiting) -> Value {
     Value::Array(all.into_iter().flatten().collect())
 }
 
+fn notices(restart: &Restart) -> Value {
+    let show = restart.needed() && !later::waits(&restart.why);
+    match restart.words().filter(|_| show) {
+        Some(words) => json!([{"id": "restart", "label": words}]),
+        None => json!([]),
+    }
+}
+
 fn restarts(restart: &Restart) -> Value {
     let show = restart.needed() && !later::waits(&restart.why);
     json!({
@@ -198,6 +206,7 @@ pub fn waiting_json() -> ExitCode {
     shown["last"] = json!(last(&History::read()).map(|run| time::stamp(run.at)));
     let restart = restart::read(me());
     shown["restart"] = restarts(&restart);
+    shown["notices"] = notices(&restart);
     shown["busy"] = json!(lock::holder().map(|holder| holder.to_string()));
     shown["tpm"] = json!(firmware::tpm_unlocks());
     shown["automatic"] = json!({
