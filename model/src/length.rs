@@ -55,10 +55,7 @@ pub fn minutes(planned: &Planned, apps: usize, history: &History) -> i64 {
 
 pub fn words(minutes: i64) -> String {
     match minutes {
-        1 => t("It takes about a minute once it's downloaded", &[]),
-        _ => t(
-            "It takes about %d minutes once it's downloaded",
-            &[&minutes],
-        ),
+        1 => t("It takes about a minute after the download", &[]),
+        _ => t("It takes about %d minutes after the download", &[&minutes]),
     }
 }
