@@ -83,7 +83,7 @@ fn finish() -> Result<(), Trouble> {
         return Ok(());
     }
     say(Kind::Busy, &t("Finishing what dpkg left undone", &[]));
-    if changed(&FINISH, FINISHING) || mended()? {
+    if changed(&FINISH, FINISHING) && !Run::new().interrupted() || mended()? {
         say(Kind::Ok, &t("Finished what dpkg left undone", &[]));
         return Ok(());
     }
