@@ -5,11 +5,13 @@ use std::path::Path;
 pub mod allowed;
 pub mod apps;
 pub mod aptlog;
+pub mod failed;
 pub mod firmware;
 pub mod flatpaklog;
 pub mod history;
 pub mod kernels;
 pub mod later;
+pub mod length;
 pub mod looked;
 pub mod mirror;
 pub mod news;
@@ -19,11 +21,13 @@ pub mod power;
 pub mod programs;
 pub mod restart;
 pub mod room;
+pub mod running;
 pub mod schedule;
 pub mod system;
 pub mod time;
 pub mod version;
 pub mod waiting;
+pub mod whats;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pending {
