@@ -35,15 +35,18 @@ pub fn changed(path: &str) -> Option<i64> {
     fs::metadata(path).ok().map(|info| info.mtime())
 }
 
-pub fn old() -> Option<Old> {
+pub fn last() -> Option<i64> {
     let folder = folder();
     let read = |entry: fs::DirEntry| entry.file_name().to_string_lossy().contains("_Packages");
     let any = fs::read_dir(Path::new(&folder)).is_ok_and(|entries| entries.flatten().any(read));
-    if !any {
-        return Some(Old::Never);
-    }
     let times = STAMPS.into_iter().chain([folder.as_str()]);
-    let last = times.filter_map(changed).max()?;
+    any.then(|| times.filter_map(changed).max().unwrap_or(0))
+}
+
+pub fn old(last: Option<i64>) -> Option<Old> {
+    let Some(last) = last else {
+        return Some(Old::Never);
+    };
     (time::now() - last > LONG).then_some(Old::Since(last))
 }
 
@@ -57,14 +60,8 @@ impl Old {
 
     pub fn words(self) -> String {
         match self {
-            Old::Never => t(
-                "Nobody has looked for updates yet. Update now looks, and installs what waits",
-                &[],
-            ),
-            Old::Since(at) => t(
-                "Last looked on %s. Update now looks again, and installs what waits",
-                &[&time::day(at)],
-            ),
+            Old::Never => t("Nobody has looked for updates yet", &[]),
+            Old::Since(at) => t("Nobody has looked for updates since %s", &[&time::day(at)]),
         }
     }
 }

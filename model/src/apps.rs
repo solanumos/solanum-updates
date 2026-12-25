@@ -64,6 +64,13 @@ fn listed(cached: bool) -> Result<Vec<Pending>, String> {
     }
 }
 
+pub fn fresh() -> Result<Vec<Pending>, String> {
+    match here() {
+        true => listed(false),
+        false => Ok(Vec::new()),
+    }
+}
+
 pub fn waiting() -> Result<Vec<Pending>, String> {
     if !here() {
         return Ok(Vec::new());

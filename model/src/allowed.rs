@@ -2,14 +2,16 @@ use std::fs;
 use std::path::Path;
 
 use solanum_common::bus::Bus;
+use solanum_common::bus::network::{NetworkManager, State};
 use solanum_common::words::t;
 
 use crate::room::Place;
 use crate::{kernels, pause, power, room, schedule, time};
 
 pub const HELD: u8 = 75;
-const WENT_BACK: &str = "/run/solanum/restore-point";
+pub const WENT_BACK: &str = "/run/solanum/restore-point";
 const MOUNTS: &str = "/proc/self/mountinfo";
+const ROUTES: &str = "/proc/net/route";
 const MANAGER: &str = "org.freedesktop.NetworkManager";
 const MANAGER_PATH: &str = "/org/freedesktop/NetworkManager";
 const MANAGER_PROGRAM: &str = "/usr/sbin/NetworkManager";
@@ -36,6 +38,23 @@ pub fn metered() -> bool {
     }
 }
 
+fn routed() -> bool {
+    let routes = fs::read_to_string(ROUTES).unwrap_or_default();
+    let mut routes = routes.lines().skip(1);
+    routes.any(|line| line.split_whitespace().nth(1) == Some("00000000"))
+}
+
+pub fn offline() -> bool {
+    if routed() {
+        return false;
+    }
+    let state = Bus::system().and_then(|bus| NetworkManager::new(&bus).state());
+    matches!(
+        state,
+        Ok(State::Asleep | State::Off | State::Disconnecting | State::Local)
+    )
+}
+
 pub fn held() -> Option<String> {
     if !schedule::on() {
         return None;
@@ -49,7 +68,7 @@ pub fn held() -> Option<String> {
 pub fn waits() -> Option<String> {
     if went_back() {
         return Some(t(
-            "Updates wait: you went back to an earlier restore point, so restart first",
+            "Updates wait: you restored an earlier point, so restart first",
             &[],
         ));
     }

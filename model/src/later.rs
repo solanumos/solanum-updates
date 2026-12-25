@@ -13,7 +13,7 @@ pub fn folder() -> PathBuf {
     paths::state().join("updates")
 }
 
-fn file() -> PathBuf {
+pub fn file() -> PathBuf {
     folder().join("restart-later")
 }
 

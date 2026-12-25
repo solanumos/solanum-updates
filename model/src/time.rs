@@ -97,6 +97,16 @@ pub fn day(at: i64) -> String {
     format!("{} {}", parts.tm_mday, month(&parts))
 }
 
+pub fn lately(at: i64) -> String {
+    let clock = solanum_common::clock::clock(at);
+    let same = |day: i64| date(at) == date(day);
+    match (same(now()), same(now() - DAY)) {
+        (true, _) => t("today at %s", &[&clock]),
+        (_, true) => t("yesterday at %s", &[&clock]),
+        _ => t("on %s at %s", &[&day(at), &clock]),
+    }
+}
+
 pub fn date(at: i64) -> String {
     let parts = local(at);
     format!(
