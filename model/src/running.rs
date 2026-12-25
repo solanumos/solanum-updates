@@ -74,7 +74,7 @@ fn packages() -> bool {
     let locks = fs::read_to_string(LOCKS).unwrap_or_default();
     locks.lines().any(|line| {
         let words: Vec<&str> = line.split_whitespace().collect();
-        let [_, _, _, "WRITE", pid, place, ..] = words[..] else {
+        let [_, "POSIX", _, "WRITE", pid, place, ..] = words[..] else {
             return false;
         };
         let node = place.rsplit(':').next().unwrap_or_default();
