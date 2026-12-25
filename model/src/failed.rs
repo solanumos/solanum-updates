@@ -52,8 +52,10 @@ pub fn read(history: &History) -> Option<Failed> {
     let last = history.runs.iter().find(packages);
     let noted = noted();
     let after = |at: i64| last.is_some_and(|run| run.at > at && !run.failed);
-    let half = apt::Run::new().interrupted();
-    let mended = if half { 0 } else { finished() };
+    let dpkg = apt::Run::new();
+    let half = dpkg.interrupted();
+    let idle = !half && dpkg.holder().is_none();
+    let mended = if idle { finished() } else { 0 };
     let noted = noted.filter(|noted| !after(noted.at) && !(noted.changed && mended > noted.at));
     if noted.is_some() {
         return noted;
