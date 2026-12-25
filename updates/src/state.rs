@@ -100,7 +100,7 @@ impl State {
     fn new(label: String, detail: String) -> State {
         State {
             label,
-            detail,
+            detail: detail.trim_end_matches('.').to_string(),
             ..State::default()
         }
     }
