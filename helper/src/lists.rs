@@ -14,6 +14,7 @@ const EARLY: &str = "is not valid yet";
 pub fn refresh() -> Result<Vec<String>, Trouble> {
     let mut missed: Vec<String> = Vec::new();
     let mut early = false;
+    let packages = t("Downloading packages", &[]);
     let done = Run::new().update().within(LIMIT).run(
         |event: Event| {
             if event.kind == Kind::Log && event.text.starts_with(MISSED) {
@@ -23,6 +24,7 @@ pub fn refresh() -> Result<Vec<String>, Trouble> {
             match event.kind {
                 Kind::Fail => say(Kind::Warn, &event.text),
                 Kind::Ok | Kind::Progress if !missed.is_empty() => {}
+                Kind::Busy if event.text == packages => {}
                 _ => send(&event),
             }
         },
