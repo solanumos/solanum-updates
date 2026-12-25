@@ -7,17 +7,19 @@ use std::time::Duration;
 
 use serde_json::json;
 use solanum_common::bus::Bus;
-use solanum_common::bus::dunst::{Answer, Dunst, Notice};
+use solanum_common::bus::dunst::{Answer, Dunst, Notice, Urgency};
 use solanum_common::words::t;
 use solanum_common::{fs as files, log, paths, run};
+use updates_model::history::{History, What};
 use updates_model::waiting::{Part, Waiting, waits};
-use updates_model::{allowed, apps, firmware, later, restart, system, time};
+use updates_model::{allowed, apps, firmware, later, restart, system, time, whats};
 
 use crate::due;
 use crate::show::me;
 
 const APP: &str = "Updates";
 const WAIT: Duration = Duration::from_secs(24 * 60 * 60);
+const FRESH: i64 = 14 * time::DAY;
 
 pub fn bar() -> ExitCode {
     let waiting = Waiting {
@@ -53,9 +55,55 @@ fn marked(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-fn page() {
-    if let Err(error) = run::detach("solanum-settings", &["open", "updates"]) {
+fn opened(place: &[&str]) {
+    let words = [&["open", "updates"][..], place].concat();
+    if let Err(error) = run::detach("solanum-settings", &words) {
         log::warn(format_args!("the Updates page can't be opened: {error}"));
+    }
+}
+
+fn page() {
+    opened(&[]);
+}
+
+fn told() -> PathBuf {
+    later::folder().join("whats-new-told")
+}
+
+fn brought() -> Option<String> {
+    let history = History::read();
+    let (run, package) = whats::last(&history)?;
+    let fresh = time::now() - run.at < FRESH;
+    if run.what != What::Automatic || !fresh || whats::brought(package).is_empty() {
+        return None;
+    }
+    let known = fs::read_to_string(told()).unwrap_or_default();
+    let new = !known.lines().any(|line| line == package.to);
+    new.then(|| package.to.clone())
+}
+
+fn news_notice(bus: &Bus, version: &str, programs: &[String]) {
+    let mut body = t("It updated by itself. Click to see what's new.", &[]);
+    if !programs.is_empty() {
+        let out = t("All of it is there once you log out and in again.", &[]);
+        body = format!("{body} {out}");
+    }
+    let title = t("SolanumOS is now %s", &[&marked(version)]);
+    let notice = Notice::new(APP, &title, &body)
+        .action("default", &t("What's new", &[]))
+        .urgency(Urgency::Low);
+    match Dunst::new(bus).ask(&notice, WAIT) {
+        Ok(answer) => {
+            let known = fs::read_to_string(told()).unwrap_or_default();
+            kept(keep(told(), &format!("{known}{version}\n")));
+            if !programs.is_empty() {
+                kept(later::write(programs));
+            }
+            if matches!(answer, Answer::Clicked(_)) {
+                opened(&["new"]);
+            }
+        }
+        Err(error) => log::warn(format_args!("what's new can't be shown: {error}")),
     }
 }
 
@@ -97,6 +145,9 @@ fn log_out_notice(bus: &Bus, programs: &[String], words: &str) {
 fn restart_notice(bus: &Bus) {
     let restart = restart::read(me());
     if !restart.needed() {
+        if let Some(version) = brought() {
+            return news_notice(bus, &version, &restart.programs);
+        }
         let words = restart.words().unwrap_or_default();
         return log_out_notice(bus, &restart.programs, &words);
     }
@@ -104,7 +155,7 @@ fn restart_notice(bus: &Bus) {
         return;
     }
     let hint = t(
-        "Save your work, then click to restart. Close this to be asked again tomorrow.",
+        "Save your work, then click to restart. Close this and it comes back tomorrow.",
         &[],
     );
     let body = format!("{} {hint}", marked(&restart.why.join(" ")));
