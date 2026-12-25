@@ -127,10 +127,13 @@ fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trou
 fn downloaded() -> Result<(), Trouble> {
     unsafe { env::set_var(SETTINGS, DOWNLOAD) };
     let mut why = String::new();
+    let later =
+        ["Updating every package", "Every package is up to date"].map(|words| t(words, &[]));
     let done = Run::new().upgrade().within(LIMIT).run(
         |event| match event.kind {
             Kind::Fail => why = event.text,
             Kind::Ok => {}
+            _ if later.contains(&event.text) => {}
             _ => send(&event),
         },
         events::stopped,

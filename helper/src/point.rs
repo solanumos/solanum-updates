@@ -2,9 +2,11 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
-use solanum_common::events::Kind;
-use solanum_common::privilege;
+use solanum_common::events::{Ending, Kind};
+use solanum_common::privilege::{self, REFUSED};
+use solanum_common::run::Limit;
 use solanum_common::words::t;
+use updates_model::time;
 
 use crate::work::{Trouble, agreed, say, send};
 
@@ -12,6 +14,7 @@ const RESTORE: &str = "restore";
 const CONFIG: &str = "/etc/snapper/configs/root";
 const DEFAULTS: &str = "/etc/default/snapper";
 const HANDED: &str = "SOLANUM_POINT";
+const LIMIT: u64 = 120;
 
 fn off() -> bool {
     let text = fs::read_to_string(DEFAULTS).unwrap_or_default();
@@ -53,11 +56,14 @@ fn number(text: &str) -> Option<u32> {
         .find_map(|digits| digits.parse().ok())
 }
 
-fn asked(packages: usize) -> Result<Option<u32>, String> {
+fn asked(verb: &str, about: &str) -> Result<Option<u32>, Ending> {
     let mut started = privilege::root(RESTORE)
-        .verb("before", &[&packages.to_string()])
+        .verb(verb, &[about])
         .run()
-        .map_err(|error| t("Can't start restore-helper: %s", &[&error]))?;
+        .map_err(|error| Ending {
+            errors: t("Can't start restore-helper: %s", &[&error]),
+            ..Ending::default()
+        })?;
     let (mut taken, mut why) = (None, None);
     for event in started.by_ref() {
         match event.kind {
@@ -72,15 +78,34 @@ fn asked(packages: usize) -> Result<Option<u32>, String> {
     let ending = started.end();
     match ending.ok() {
         true => Ok(taken),
-        false => Err(why.unwrap_or_else(|| ending.to_string())),
+        false => Err(Ending {
+            errors: why.unwrap_or_else(|| ending.to_string()),
+            ..ending
+        }),
     }
 }
 
+fn older(packages: usize) -> Result<Option<u32>, Ending> {
+    let day = time::day(time::now());
+    let words = t("Before the update of %s, %d packages", &[&day, &packages]);
+    let taken = asked("take", &words)?;
+    if let Some(number) = taken {
+        let number = number.to_string();
+        let args = ["modify", "--cleanup-algorithm", "number", &number];
+        let _ = Limit::secs(LIMIT).english().capture("snapper", &args);
+    }
+    Ok(taken)
+}
+
 pub fn take(packages: usize) -> Result<Option<u32>, Trouble> {
-    let why = match asked(packages) {
+    let taken = match asked("before", &packages.to_string()) {
+        Err(ending) if ending.code == Some(REFUSED) => older(packages),
+        taken => taken,
+    };
+    let why = match taken {
         Ok(Some(number)) => return Ok(Some(number)),
         Ok(None) => t("restore-helper didn't say which restore point it took", &[]),
-        Err(why) => why,
+        Err(ending) => ending.errors,
     };
     say(
         Kind::Warn,
