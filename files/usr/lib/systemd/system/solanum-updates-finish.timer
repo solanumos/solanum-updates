@@ -1,0 +1,9 @@
+[Unit]
+Description=Look whether a change to the system was cut short
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target

@@ -1,10 +1,12 @@
 use std::path::Path;
 
 use serde_json::{Value, json};
+use solanum_common::apt;
 use solanum_common::events::clean;
 use solanum_common::fs;
 
 use crate::history::{History, Run, What};
+use crate::{allowed, running};
 
 pub const FOLDER: &str = "/var/lib/solanum-updates";
 pub const FILE: &str = "/var/lib/solanum-updates/failed";
@@ -17,6 +19,7 @@ pub struct Failed {
     pub why: String,
     pub changed: bool,
     pub point: Option<u32>,
+    pub other: bool,
 }
 
 fn noted() -> Option<Failed> {
@@ -29,12 +32,17 @@ fn noted() -> Option<Failed> {
         point: said["point"]
             .as_u64()
             .and_then(|point| point.try_into().ok()),
+        other: false,
     })
 }
 
 pub fn whole() -> i64 {
     let text = fs::read_text(Path::new(ENDED), MOST).unwrap_or_default();
     text.trim().parse().unwrap_or(0)
+}
+
+pub fn unfinished() -> bool {
+    !allowed::went_back() && !running::changing() && apt::Run::new().interrupted()
 }
 
 pub fn read(history: &History) -> Option<Failed> {
@@ -45,13 +53,24 @@ pub fn read(history: &History) -> Option<Failed> {
     if let Some(noted) = noted.filter(|noted| !after(noted.at)) {
         return Some(noted);
     }
+    let updates = |run: &&Run| matches!(run.what, What::Update | What::Automatic);
+    if unfinished() {
+        let cut = last.filter(updates);
+        let cut = cut.filter(|run| run.failed || run.ended.is_none());
+        return Some(Failed {
+            at: last.map_or(0, |run| run.at),
+            changed: true,
+            point: cut.and_then(|run| run.point),
+            other: cut.is_none(),
+            ..Failed::default()
+        });
+    }
     let last = last.filter(|run| run.failed && run.at > whole());
-    let last = last.filter(|run| matches!(run.what, What::Update | What::Automatic));
-    last.map(|run| Failed {
+    last.filter(updates).map(|run| Failed {
         at: run.at,
-        why: String::new(),
         changed: true,
         point: run.point,
+        ..Failed::default()
     })
 }
 

@@ -63,7 +63,7 @@ pub fn now() -> Option<Running> {
     helper()
         .or_else(nightly)
         .map(Running::Update)
-        .or_else(|| lock::holder().map(|_| Running::Other))
+        .or_else(|| (lock::holder().is_some() || packages()).then_some(Running::Other))
 }
 
 fn packages() -> bool {
@@ -84,7 +84,7 @@ fn packages() -> bool {
 }
 
 pub fn changing() -> bool {
-    now().is_some() || packages()
+    now().is_some()
 }
 
 pub fn text(words: &str, percent: Option<u64>) -> String {

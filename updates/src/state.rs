@@ -139,6 +139,18 @@ pub fn going(running: &Running) -> State {
 }
 
 fn broken(failed: &Failed) -> State {
+    if failed.other {
+        let detail = t(
+            "Nothing of yours is lost. Update now and it's finished first.",
+            &[],
+        );
+        return State::new(
+            t("The last change to the system didn't finish", &[]),
+            detail,
+        )
+        .mark(Status::Fail)
+        .does(Does::Update);
+    }
     let mut detail = failed.why.trim_end_matches('.').to_string();
     if !detail.is_empty() {
         detail.push_str(". ");

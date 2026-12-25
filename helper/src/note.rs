@@ -66,6 +66,7 @@ pub fn failed() -> Failed {
         why: text(&WHY).clone(),
         changed: CHANGED.load(Ordering::SeqCst),
         point: Some(POINT.load(Ordering::SeqCst)).filter(|point| *point > 0),
+        other: false,
     };
     let first = failed::read(&History::read()).filter(|first| first.changed);
     match first.and_then(|first| first.point) {
