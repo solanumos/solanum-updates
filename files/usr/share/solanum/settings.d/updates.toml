@@ -1,63 +1,100 @@
-[[row]]
+[[list]]
 name = "updates.now"
 page = "updates"
 section = "Now"
-after = "updates.waiting"
-label = "Release notes"
-help = "Each update's notes and every package it changed, in a terminal"
-keywords = ["release notes", "news", "changelog", "packages"]
-kind = "button"
-press = "Open"
-run = ["x-terminal-emulator", "-e", "solanum-updates", "--tui"]
-
-[[list]]
-name = "updates.notices"
-page = "updates"
-section = "Now"
-after = "heading"
-label = "To finish"
-help = "An update is only done once the computer has started again"
-keywords = ["restart", "reboot", "kernel"]
-hide = true
-get = ["solanum-updates", "waiting", "--json"]
-at = "notices"
-
-[list.item]
-id = "id"
-label = "label"
-
-[[list.action]]
-name = "restart"
-label = "Restart now"
-whole = true
-asks = "sure"
-question = "Restart the computer now? Save your work first"
-run = ["systemctl", "reboot"]
-
-[[list.action]]
-name = "later"
-label = "Tomorrow"
-whole = true
-run = ["solanum-updates", "restart", "later"]
-
-[[list]]
-name = "updates.waiting"
-page = "updates"
-section = "Now"
-after = "updates.notices"
-label = "What waits"
-help = "From Debian and SolanumOS, your apps and the firmware. Each update takes a restore point first"
-keywords = ["upgrade", "apt", "flatpak", "firmware", "update now", "install"]
-empty = "Nothing waits: everything is up to date"
-get = ["solanum-updates", "waiting", "--json"]
-at = "parts"
-why = "why"
+label = "How it stands"
+keywords = ["upgrade", "update now", "look for updates", "check", "restart", "reboot"]
+every = 10
+get = ["solanum-updates", "page", "--json"]
+at = "state"
 
 [list.item]
 id = "id"
 label = "label"
 detail = "detail"
-value = "count"
+mark = "mark"
+
+[[list.action]]
+name = "restart"
+label = "Restart now"
+only = "restart"
+asks = "sure"
+question = "Restart the computer now? Save your work first"
+run = ["sh", "-c", "exec systemctl reboot", "{id}"]
+
+[[list.action]]
+name = "logout"
+label = "Log out"
+only = "logout"
+asks = "sure"
+question = "Log out now? Save your work first"
+run = ["sh", "-c", "exec swaymsg exit", "{id}"]
+
+[[list.action]]
+name = "network"
+label = "Open Network"
+only = "network"
+run = ["sh", "-c", "exec solanum-settings open network", "{id}"]
+
+[[list.action]]
+name = "again"
+label = "Try again"
+only = "again"
+run = ["sh", "-c", "exec solanum-updates run --events", "{id}"]
+events = true
+
+[[list.action]]
+name = "update"
+label = "Update now"
+only = "update"
+run = ["sh", "-c", "exec solanum-updates run --events", "{id}"]
+events = true
+
+[[list.action]]
+name = "firmware"
+label = "Update the firmware"
+only = "firmware"
+run = ["sh", "-c", "exec solanum-updates run firmware --events", "{id}"]
+events = true
+
+[[list.action]]
+name = "look"
+label = "Look again"
+only = "look"
+run = ["sh", "-c", "exec solanum-updates look --events", "{id}"]
+events = true
+
+[[list.action]]
+name = "back"
+label = "Restore from before it"
+only = "back"
+run = ["sh", "-c", "exec solanum-updates back last --events", "{id}"]
+events = true
+
+[[list.action]]
+name = "later"
+label = "Remind me tomorrow"
+only = "later"
+run = ["sh", "-c", "exec solanum-updates restart later", "{id}"]
+
+[[list]]
+name = "updates.waiting"
+page = "updates"
+section = "Now"
+after = "updates.now"
+label = "What waits"
+help = "A restore point is taken before Debian and SolanumOS change. Apps and firmware update without one"
+keywords = ["apt", "flatpak", "firmware", "install", "packages"]
+hide = true
+every = 10
+get = ["solanum-updates", "page", "--json"]
+at = "parts"
+
+[list.item]
+id = "id"
+label = "label"
+detail = "detail"
+value = "waits"
 
 [[list.action]]
 name = "update"
@@ -65,12 +102,22 @@ label = "Update"
 run = ["solanum-updates", "run", "{id}", "--events"]
 events = true
 
-[[list.action]]
-name = "all"
-label = "Update now"
-whole = true
-run = ["solanum-updates", "run", "--events"]
-events = true
+[[list]]
+name = "updates.new"
+page = "updates"
+section = "Now"
+after = "updates.waiting"
+label = "What's new"
+keywords = ["release notes", "news", "changelog", "version"]
+hide = true
+get = ["solanum-updates", "new", "--json"]
+at = "versions"
+
+[list.item]
+id = "id"
+label = "label"
+detail = "detail"
+value = "state"
 
 [[list]]
 name = "updates.history"
@@ -86,7 +133,7 @@ at = "runs"
 [list.item]
 id = "date"
 label = "label"
-detail = "summary"
+detail = "changes"
 value = "when"
 mark = "failed"
 
@@ -120,7 +167,7 @@ name = "updates.automatic"
 page = "updates"
 section = "Automatic updates"
 label = "Update automatically"
-help = "Debian's security fixes, SolanumOS and the apps, once a day while the computer is plugged in, with a restore point before"
+help = "Once a day while the computer is plugged in: Debian's security fixes and SolanumOS, after a restore point, and the apps"
 keywords = ["unattended", "security", "background"]
 kind = "toggle"
 whose = "computer"
@@ -210,3 +257,14 @@ kind = "text"
 whose = "computer"
 get = ["solanum-updates", "mirror"]
 set = ["solanum-updates", "mirror"]
+
+[[row]]
+name = "updates.packages"
+page = "updates"
+section = "Sources"
+label = "Every package"
+help = "What waits and what each past update changed, in a terminal"
+keywords = ["release notes", "changelog", "packages", "versions"]
+kind = "button"
+press = "Open"
+run = ["x-terminal-emulator", "-e", "solanum-updates", "--tui"]
