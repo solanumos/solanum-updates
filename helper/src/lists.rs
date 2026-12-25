@@ -30,17 +30,12 @@ pub fn refresh() -> Result<Vec<String>, Trouble> {
     );
     match done {
         Err(ending) if ending.stopped => return Err(Trouble::Stopped),
-        Err(_) if missed.is_empty() => missed.push(String::new()),
-        _ => {}
-    }
-    if !missed.is_empty() {
-        say(
-            Kind::Warn,
-            &t(
-                "apt couldn't read every source, so it keeps the lists it has for the rest",
-                &[],
-            ),
-        );
+        Err(_) => {
+            missed.push(String::new());
+            let kept = "apt couldn't read every source, so it keeps the lists it has for the rest";
+            say(Kind::Warn, &t(kept, &[]));
+        }
+        Ok(()) => {}
     }
     if early {
         let clock = "This computer's clock may be behind: it says %s. Choose Set the clock now in Settings, then try again";
