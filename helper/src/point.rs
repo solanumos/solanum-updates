@@ -87,7 +87,10 @@ fn asked(verb: &str, about: &str) -> Result<Option<u32>, Ending> {
 
 fn older(packages: usize) -> Result<Option<u32>, Ending> {
     let day = time::day(time::now());
-    let words = t("Before the update of %s, %d packages", &[&day, &packages]);
+    let words = match packages {
+        1 => t("Before the update of %s, 1 package", &[&day]),
+        _ => t("Before the update of %s, %d packages", &[&day, &packages]),
+    };
     let taken = asked("take", &words)?;
     if let Some(number) = taken {
         let number = number.to_string();
