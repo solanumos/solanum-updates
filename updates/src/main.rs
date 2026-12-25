@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use solanum_common::words::{self, t};
 use solanum_common::{log, print, run, tui};
 use updates_model::schedule::{self, ANY};
-use updates_model::{allowed, failed, mirror, pause};
+use updates_model::{allowed, mirror, pause};
 
 const PROGRAM: &str = "solanum-updates";
 const HELP: &str = "\
@@ -43,7 +43,6 @@ Updates that come by themselves
   time [HH:MM | any]      when they install
   pause [WEEKS | off]     hold them for 1 to 5 weeks
   allowed                 whether one may start now
-  unfinished              whether one was cut short and still is
   mirror [ADDRESS]        where Debian's packages come from
 
 For other programs
@@ -91,13 +90,6 @@ fn allowed() -> ExitCode {
             ExitCode::from(allowed::HELD)
         }
         None => ExitCode::SUCCESS,
-    }
-}
-
-fn unfinished() -> ExitCode {
-    match failed::unfinished() {
-        true => ExitCode::SUCCESS,
-        false => ExitCode::FAILURE,
     }
 }
 
@@ -186,7 +178,6 @@ fn main() -> ExitCode {
         [verb @ ("auto" | "time" | "pause" | "mirror")] => now(verb),
         ["allowed"] => allowed(),
         ["allowed", "--json"] => show::held_json(),
-        ["unfinished"] => unfinished(),
         ["notice"] => tell::notice(),
         _ => misused(&words),
     }

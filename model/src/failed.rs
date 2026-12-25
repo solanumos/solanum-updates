@@ -41,7 +41,7 @@ pub fn whole() -> i64 {
     text.trim().parse().unwrap_or(0)
 }
 
-pub fn unfinished() -> bool {
+fn unfinished() -> bool {
     !allowed::went_back() && !running::changing() && apt::Run::new().interrupted()
 }
 

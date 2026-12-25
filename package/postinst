@@ -11,7 +11,7 @@ if [ "$1" = configure ] && [ -n "$2" ]; then
 fi
 if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ]; then
   systemctl --system daemon-reload || true
-  for timer in solanum-flatpak-update.timer solanum-updates-finish.timer; do
-    ! allowed "$timer" || systemctl --no-block start "$timer" || true
-  done
+  if allowed solanum-flatpak-update.timer; then
+    systemctl --no-block start solanum-flatpak-update.timer || true
+  fi
 fi
