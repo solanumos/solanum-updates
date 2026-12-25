@@ -56,7 +56,7 @@ pub fn read(history: &History) -> Option<Failed> {
     let half = dpkg.interrupted();
     let idle = !half && dpkg.holder().is_none();
     let mended = if idle { finished() } else { 0 };
-    let noted = noted.filter(|noted| !after(noted.at) && !(noted.changed && mended > noted.at));
+    let noted = noted.filter(|noted| !(after(noted.at) || noted.changed && mended > noted.at));
     if noted.is_some() {
         return noted;
     }
