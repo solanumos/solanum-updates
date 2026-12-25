@@ -5,6 +5,7 @@ use crate::{Pending, ours};
 
 const LIMIT: u64 = 120;
 const MOST: usize = 16 << 20;
+const STATES: &str = "${db:Status-Eflag} ${db:Status-Want} ${db:Status-Status} ${binary:Package}\n";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Planned {
@@ -73,6 +74,23 @@ pub fn planned() -> Result<Planned, String> {
 
 pub fn mending() -> Result<Planned, String> {
     plan(&["-s", "--fix-broken", "install"])
+}
+
+pub fn damaged() -> Vec<String> {
+    let asked = Limit::secs(LIMIT)
+        .most(MOST)
+        .english()
+        .capture("dpkg-query", &["-W", "-f", STATES]);
+    let known = asked.map(|output| output.text()).unwrap_or_default();
+    let names = known.lines().filter_map(|line| {
+        let mut words = line.split_whitespace();
+        let (flag, wanted, state) = (words.next()?, words.next()?, words.next()?);
+        let broken = flag == "reinstreq" || state == "half-installed";
+        words
+            .next()
+            .filter(|_| broken && matches!(wanted, "install" | "hold"))
+    });
+    names.map(str::to_string).collect()
 }
 
 fn plan(args: &[&str]) -> Result<Planned, String> {

@@ -67,7 +67,15 @@ fn mended() -> Result<bool, Trouble> {
         agreed(&t(ask, &[&restart::spoken(&names)]), &t("Remove", &[]))?;
     }
     say(Kind::Busy, &t("Finishing what dpkg left undone", &[]));
-    Ok(changed(&MEND, FINISHING) && !Run::new().interrupted())
+    let mut done = changed(&MEND, FINISHING);
+    let damaged = system::damaged();
+    if done && !damaged.is_empty() {
+        let mut again = MEND.to_vec();
+        again.extend(["--no-remove", "--reinstall"]);
+        again.extend(damaged.iter().map(String::as_str));
+        done = changed(&again, FINISHING);
+    }
+    Ok(done && !Run::new().interrupted())
 }
 
 fn finish() -> Result<(), Trouble> {
