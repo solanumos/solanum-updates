@@ -145,10 +145,7 @@ pub fn back(date: &str, relayed: bool) -> ExitCode {
         _ => history.runs.iter().find(of).and_then(|run| run.point),
     };
     let Some(point) = point else {
-        let why = t(
-            "No update of %s has a restore point to go back to",
-            &[&date],
-        );
+        let why = t("There's no restore point from before that update", &[]);
         if relayed {
             events::send(&Event::new(Kind::Fail, &why));
         } else {
