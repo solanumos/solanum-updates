@@ -70,10 +70,14 @@ fn mended() -> Result<bool, Trouble> {
     let mut done = changed(&MEND, FINISHING);
     let damaged = system::damaged();
     if !damaged.is_empty() {
-        let mut again = MEND.to_vec();
-        again.extend(["--no-remove", "--reinstall"]);
-        again.extend(damaged.iter().map(String::as_str));
-        done = changed(&again, FINISHING);
+        let unpacked = |names: Vec<&str>| {
+            let mut again = MEND.to_vec();
+            again.extend(["--no-remove", "--reinstall"]);
+            again.extend(names);
+            changed(&again, FINISHING)
+        };
+        let named = damaged.iter().filter_map(|name| name.split('=').next());
+        done = unpacked(named.collect()) || unpacked(damaged.iter().map(String::as_str).collect());
     }
     Ok(done && !Run::new().interrupted())
 }
