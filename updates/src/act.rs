@@ -46,7 +46,7 @@ pub fn start_failed(error: &io::Error) -> String {
 
 pub fn not_allowed(ending: &Ending) -> Option<String> {
     matches!(ending.code, Some(DISMISSED | NOT_ALLOWED))
-        .then(|| t("No administrator allowed it, so nothing changed", &[]))
+        .then(|| t("No password was given, so nothing changed", &[]))
 }
 
 fn code(ending: &Ending) -> ExitCode {
