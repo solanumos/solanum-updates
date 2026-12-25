@@ -19,6 +19,7 @@ pub enum Part {
 #[derive(Clone, Debug, Default)]
 pub struct Waiting {
     pub system: Option<Read<Planned>>,
+    pub looked: Option<i64>,
     pub old: Option<Old>,
     pub apps: Option<Read<Vec<Pending>>>,
     pub firmware: Option<Read<Vec<Pending>>>,
@@ -39,7 +40,7 @@ impl Part {
     pub fn label(self) -> String {
         let words = match self {
             Part::Debian => "Debian",
-            Part::Solanum => "Solanum",
+            Part::Solanum => "SolanumOS",
             Part::Apps => "Apps",
             Part::Firmware => "Firmware",
         };
@@ -49,8 +50,8 @@ impl Part {
 
 pub fn waits(count: usize) -> String {
     match count {
-        1 => t("1 waits", &[]),
-        _ => t("%d wait", &[&count]),
+        1 => t("1 update", &[]),
+        _ => t("%d updates", &[&count]),
     }
 }
 
@@ -64,6 +65,7 @@ fn plain(version: &str) -> &str {
 impl Pending {
     pub fn change(&self) -> String {
         match (plain(&self.from), plain(&self.to)) {
+            ("", "") => t("newer build", &[]),
             ("", to) => to.to_string(),
             (from, to) => format!("{from} → {to}"),
         }
@@ -80,10 +82,11 @@ impl Waiting {
         let mut waiting = Waiting::default();
         thread::scope(|scope| {
             scope.spawn(|| waiting.system = Some(system::planned()));
-            scope.spawn(|| waiting.old = looked::old());
+            scope.spawn(|| waiting.looked = looked::last());
             scope.spawn(|| waiting.apps = Some(apps::waiting()));
             scope.spawn(|| waiting.firmware = Some(firmware::waiting()));
         });
+        waiting.old = looked::old(waiting.looked);
         waiting
     }
 
