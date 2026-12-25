@@ -66,9 +66,15 @@ pub fn time(call: &Call) -> Done {
     }
     say(
         Kind::Ok,
-        &match at {
-            ANY => t("Updates install at any time of the day", &[]),
-            at => t("Updates install at %s, or within 15 minutes after", &[&at]),
+        &match schedule::time() {
+            None => t("Updates install at any time of the day", &[]),
+            Some(now) if now == at => {
+                t("Updates install at %s, or within 15 minutes after", &[&now])
+            }
+            Some(now) => t(
+                "Updates install on their own at %s, while the computer is plugged in",
+                &[&now],
+            ),
         },
     );
     Ok(())
