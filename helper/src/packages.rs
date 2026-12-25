@@ -69,7 +69,7 @@ fn mended() -> Result<bool, Trouble> {
     say(Kind::Busy, &t("Finishing what dpkg left undone", &[]));
     let mut done = changed(&MEND, FINISHING);
     let damaged = system::damaged();
-    if done && !damaged.is_empty() {
+    if !damaged.is_empty() {
         let mut again = MEND.to_vec();
         again.extend(["--no-remove", "--reinstall"]);
         again.extend(damaged.iter().map(String::as_str));
