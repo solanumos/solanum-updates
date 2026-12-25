@@ -65,7 +65,7 @@ pub fn read(history: &History) -> Option<Failed> {
             ..Failed::default()
         });
     }
-    let last = last.filter(|run| run.failed && run.at > whole());
+    let last = last.filter(|run| run.failed && run.ended.is_some() && run.at > whole());
     last.filter(updates).map(|run| Failed {
         at: run.at,
         changed: true,
