@@ -9,8 +9,8 @@ use updates_model::system::{self, Planned};
 use updates_model::{allowed, restart};
 
 use crate::session::{self, Session};
-use crate::work::{self, Trouble, agreed, changed, say};
-use crate::{lists, needed, point, room};
+use crate::work::{self, Trouble, agreed, changed, say, send};
+use crate::{lists, needed, note, point, room};
 
 const LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
 const FINISHING: Duration = Duration::from_secs(30 * 60);
@@ -41,7 +41,7 @@ const MEND: [&str; 12] = [
 
 pub fn here() -> Result<(), Trouble> {
     if allowed::went_back() {
-        let first = "You went back to an earlier restore point, so restart before you update";
+        let first = "You restored an earlier point, so restart before you update";
         say(Kind::Fail, &t(first, &[]));
         return Err(Trouble::Over);
     }
@@ -91,7 +91,7 @@ fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trou
     }
     if planned.count() == 0 && planned.removed.is_empty() {
         match whole {
-            true => say(Kind::Ok, &t("Debian and Solanum are up to date", &[])),
+            true => say(Kind::Ok, &t("Debian and SolanumOS are up to date", &[])),
             false => say(Kind::Skip, &t("Nothing waits in the lists apt has", &[])),
         }
         return Ok(None);
@@ -108,7 +108,7 @@ fn planned(known: Option<&Planned>, whole: bool) -> Result<Option<Planned>, Trou
     say(
         Kind::Ok,
         &t(
-            "Waiting: %d from Debian, %d from Solanum",
+            "Waiting: %d from Debian, %d from SolanumOS",
             &[&debian, &solanum],
         ),
     );
@@ -131,7 +131,7 @@ fn downloaded() -> Result<(), Trouble> {
         |event| match event.kind {
             Kind::Fail => why = event.text,
             Kind::Ok => {}
-            _ => events::send(&event),
+            _ => send(&event),
         },
         events::stopped,
     );
@@ -150,9 +150,11 @@ fn upgrade(caller: &Caller, point: Option<u32>) -> Result<(), Trouble> {
     let before = Session::read(caller);
     if let Some(point) = point {
         point::handed(point);
+        note::point(point);
     }
+    note::changing();
     let run = Run::new().upgrade().within(LIMIT);
-    let done = run.run(|event| events::send(&event), events::stopped);
+    let done = run.run(|event| send(&event), events::stopped);
     if done.as_ref().is_err_and(|ending| ending.stopped) {
         return Err(Trouble::Stopped);
     }
@@ -161,7 +163,7 @@ fn upgrade(caller: &Caller, point: Option<u32>) -> Result<(), Trouble> {
         return Ok(());
     }
     if let Some(point) = point {
-        let back = "solanum-restore back %d restores the system from before this update";
+        let back = "Your files are as they were. Restore point %d is from before this update";
         say(Kind::Warn, &t(back, &[&point]));
     }
     Err(Trouble::Told)

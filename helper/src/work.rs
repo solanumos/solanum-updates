@@ -13,6 +13,8 @@ use solanum_common::privilege::FAILED;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
 
+use crate::note;
+
 pub type Done = Result<(), Box<dyn Error>>;
 
 const LIMIT: u64 = 120;
@@ -62,8 +64,13 @@ impl From<Trouble> for Box<dyn Error> {
     }
 }
 
+pub fn send(event: &Event) {
+    note::heard(event);
+    events::send(event);
+}
+
 pub fn say(kind: Kind, text: &str) {
-    events::send(&Event::new(kind, text));
+    send(&Event::new(kind, text));
 }
 
 pub fn result(words: &str, why: &[String], status: &str) {
@@ -77,7 +84,7 @@ pub fn changed(command: &[&str], limit: Duration) -> bool {
     let mut args = UNASKED.to_vec();
     args.extend(command);
     let done = Events::spawn("env", &args, limit).map(|mut started| {
-        started.by_ref().for_each(|event| events::send(&event));
+        started.by_ref().for_each(|event| send(&event));
         started.end()
     });
     done.is_ok_and(|ending| ending.ok())

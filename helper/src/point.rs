@@ -2,11 +2,11 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
-use solanum_common::events::{self, Kind};
+use solanum_common::events::Kind;
 use solanum_common::privilege;
 use solanum_common::words::t;
 
-use crate::work::{Trouble, agreed, say};
+use crate::work::{Trouble, agreed, say, send};
 
 const RESTORE: &str = "restore";
 const CONFIG: &str = "/etc/snapper/configs/root";
@@ -64,9 +64,9 @@ fn asked(packages: usize) -> Result<Option<u32>, String> {
             Kind::Fail => why = Some(event.text),
             Kind::Ok => {
                 taken = number(&event.text);
-                events::send(&event);
+                send(&event);
             }
-            _ => events::send(&event),
+            _ => send(&event),
         }
     }
     let ending = started.end();

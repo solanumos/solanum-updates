@@ -5,7 +5,7 @@ use solanum_common::events::{self, Event, Kind};
 use solanum_common::words::t;
 use updates_model::time;
 
-use crate::work::{Trouble, say};
+use crate::work::{Trouble, say, send};
 
 const LIMIT: Duration = Duration::from_secs(60 * 60);
 const MISSED: &str = "Err:";
@@ -23,7 +23,7 @@ pub fn refresh() -> Result<Vec<String>, Trouble> {
             match event.kind {
                 Kind::Fail => say(Kind::Warn, &event.text),
                 Kind::Ok | Kind::Progress if !missed.is_empty() => {}
-                _ => events::send(&event),
+                _ => send(&event),
             }
         },
         events::stopped,

@@ -4,7 +4,7 @@ use solanum_common::events::{self, Events, Kind};
 use solanum_common::words::t;
 use updates_model::firmware::{self, FWUPDMGR, NOTHING};
 
-use crate::work::{Trouble, agreed, say};
+use crate::work::{Trouble, agreed, say, send};
 
 const REFRESHING: Duration = Duration::from_secs(5 * 60);
 const UPDATING: Duration = Duration::from_secs(60 * 60);
@@ -17,7 +17,7 @@ fn fwupd(command: &[&str], limit: Duration) -> Result<(), String> {
     args.extend(command);
     let mut started = Events::spawn("env", &args, limit)
         .map_err(|error| t("fwupdmgr can't start: %s", &[&error]))?;
-    started.by_ref().for_each(|event| events::send(&event));
+    started.by_ref().for_each(|event| send(&event));
     let ending = started.end();
     if ending.ok() || ending.code == Some(NOTHING) {
         return Ok(());
