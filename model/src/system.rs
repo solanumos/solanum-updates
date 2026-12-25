@@ -5,7 +5,8 @@ use crate::{Pending, ours};
 
 const LIMIT: u64 = 120;
 const MOST: usize = 16 << 20;
-const STATES: &str = "${db:Status-Eflag} ${db:Status-Want} ${db:Status-Status} ${binary:Package}\n";
+const STATES: &str =
+    "${db:Status-Eflag} ${db:Status-Want} ${db:Status-Status} ${binary:Package}=${Version}\n";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Planned {
@@ -90,7 +91,9 @@ pub fn damaged() -> Vec<String> {
             .next()
             .filter(|_| broken && matches!(wanted, "install" | "hold"))
     });
-    names.map(str::to_string).collect()
+    names
+        .map(|name| name.trim_end_matches('=').to_string())
+        .collect()
 }
 
 fn plan(args: &[&str]) -> Result<Planned, String> {
