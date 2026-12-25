@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use solanum_common::events::{Event, Kind};
 use solanum_common::{fs as files, log};
 use updates_model::failed::{self, Failed};
+use updates_model::history::History;
 use updates_model::{restart, running, time};
 
 static STEP: Mutex<String> = Mutex::new(String::new());
@@ -60,11 +61,20 @@ pub fn firmware() {
 }
 
 pub fn failed() -> Failed {
-    Failed {
+    let now = Failed {
         at: time::now(),
         why: text(&WHY).clone(),
         changed: CHANGED.load(Ordering::SeqCst),
         point: Some(POINT.load(Ordering::SeqCst)).filter(|point| *point > 0),
+    };
+    let first = failed::read(&History::read()).filter(|first| first.changed);
+    match first.and_then(|first| first.point) {
+        Some(point) => Failed {
+            changed: true,
+            point: Some(point),
+            ..now
+        },
+        None => now,
     }
 }
 
