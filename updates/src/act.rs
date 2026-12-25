@@ -8,8 +8,10 @@ use solanum_common::events::{self, Ending, Event, Events, Kind};
 use solanum_common::print::{self, Told};
 use solanum_common::privilege::{self, DISMISSED, NOT_ALLOWED, Root};
 use solanum_common::words::t;
-use updates_model::history::History;
-use updates_model::time;
+use updates_model::history::{History, Run};
+use updates_model::{apps, failed, time};
+
+use crate::show;
 
 const LIMIT: Duration = Duration::from_secs(10 * 60 * 60);
 const TICK: Duration = Duration::from_millis(200);
@@ -63,7 +65,10 @@ struct Plain {
 impl Plain {
     fn heard(&mut self, event: &Event) {
         if event.kind == Kind::Result {
-            self.whole &= event.items.last().is_some_and(|word| word == "PASS");
+            self.whole &= event
+                .items
+                .last()
+                .is_some_and(|word| matches!(word.as_str(), "PASS" | "WARN"));
         }
         if self.told.heard(event) {
             return;
@@ -134,11 +139,11 @@ fn told(mut started: Events) -> Option<(Ending, bool)> {
 
 pub fn back(date: &str, relayed: bool) -> ExitCode {
     let history = History::read();
-    let point = history
-        .runs
-        .iter()
-        .find(|run| time::stamp(run.at) == date)
-        .and_then(|run| run.point);
+    let of = |run: &&Run| time::stamp(run.at) == date;
+    let point = match date {
+        "last" => failed::read(&history).and_then(|failed| failed.point),
+        _ => history.runs.iter().find(of).and_then(|run| run.point),
+    };
     let Some(point) = point else {
         let why = t(
             "No update of %s has a restore point to go back to",
@@ -166,11 +171,33 @@ pub fn back(date: &str, relayed: bool) -> ExitCode {
     ExitCode::FAILURE
 }
 
+pub fn look(relayed: bool) -> ExitCode {
+    let _ = apps::fresh();
+    let code = update("look", relayed);
+    match relayed || code != ExitCode::SUCCESS {
+        true => code,
+        false => show::waiting(),
+    }
+}
+
+fn way_back(since: i64) {
+    let failed = failed::read(&History::read());
+    let point = failed.filter(|failed| failed.changed && failed.at >= since);
+    if let Some(point) = point.and_then(|failed| failed.point) {
+        eprintln!("{}", show::back(point));
+    }
+}
+
 pub fn update(part: &str, relayed: bool) -> ExitCode {
+    let since = time::now();
     if !relayed {
         catch(true);
     }
-    act(run(part), relayed)
+    let code = act(run(part), relayed);
+    if !relayed {
+        way_back(since);
+    }
+    code
 }
 
 pub fn act(root: Root, relayed: bool) -> ExitCode {

@@ -1,7 +1,10 @@
 mod act;
 mod due;
+mod kept;
 mod page;
+mod sheet;
 mod show;
+mod state;
 mod tell;
 
 use std::env;
@@ -23,15 +26,17 @@ Usage: solanum-updates [COMMAND]
   --tui                   open it in this terminal
 
 Look
-  waiting                 what waits: Debian, Solanum, apps and firmware
+  waiting                 what waits: Debian, SolanumOS, apps and firmware
   history                 what was installed, updated and removed, and when
-  notes                   what the last update of Solanum changed
+  notes                   what's new in SolanumOS, and what its last update changed
   restart                 whether a restart would finish an update, and why
 
 Update
+  look                    look for updates, and change nothing
   run                     everything but the firmware, after a restore point
   run PART                only system, apps or firmware
   back DATE               restore the system from before the update of DATE
+  back last               the same for one that didn't finish
 
 Updates that come by themselves
   auto [on | off]         whether they do
@@ -42,6 +47,8 @@ Updates that come by themselves
 
 For other programs
   --json                  waiting, history, notes, restart, allowed as JSON
+  page --json             how it stands and what waits, kept until it changes
+  new --json              what's new in SolanumOS, before and after an update
   --events                what a change does as it goes, a line of JSON each";
 
 fn misused(words: &[&str]) -> ExitCode {
@@ -144,6 +151,7 @@ fn main() -> ExitCode {
         show::end_with_the_reader();
     }
     match words[..] {
+        ["look"] => act::look(relayed),
         ["run"] => act::update("all", relayed),
         ["run", part @ ("system" | "apps" | "firmware")] => act::update(part, relayed),
         ["back", date] => act::back(date, relayed),
@@ -158,6 +166,8 @@ fn main() -> ExitCode {
         ["waiting"] => show::waiting(),
         ["waiting", "--json"] => show::waiting_json(),
         ["waiting", "--bar"] => tell::bar(),
+        ["page", "--json"] => show::page_json(),
+        ["new", "--json"] => show::news_json(),
         ["history"] => show::history(),
         ["history", "--json"] => show::history_json(),
         ["notes"] => show::notes(),

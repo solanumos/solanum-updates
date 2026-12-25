@@ -58,7 +58,7 @@ fn count() -> usize {
         apps: (!allowed::metered()).then(apps::waiting),
         ..Waiting::default()
     };
-    show::COUNTED.iter().map(|part| waiting.count(*part)).sum()
+    show::counted(&waiting)
 }
 
 fn since(noticed: i64, holds: bool, now: i64) -> i64 {
