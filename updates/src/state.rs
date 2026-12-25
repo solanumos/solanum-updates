@@ -167,7 +167,7 @@ fn due(restart: &Restart, more: bool) -> State {
     let detail = format!(
         "{} {}",
         restart.why.join(" "),
-        t("You can go on working until then.", &[])
+        t("You can go on working", &[])
     );
     let mut state = State::new(t("Restart to finish updating", &[]), detail)
         .mark(Status::Warn)
