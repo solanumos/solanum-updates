@@ -28,7 +28,7 @@ Usage: solanum-updates [COMMAND]
 Look
   waiting                 what waits: Debian, SolanumOS, apps and firmware
   history                 what was installed, updated and removed, and when
-  notes                   what's new in SolanumOS, and what its last update changed
+  notes                   what's new, and what the last update changed
   restart                 whether a restart would finish an update, and why
 
 Update
