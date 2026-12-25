@@ -12,7 +12,7 @@ use solanum_common::words::t;
 use solanum_common::{fs as files, log, paths, run};
 use updates_model::history::{History, What};
 use updates_model::waiting::{Part, Waiting, waits};
-use updates_model::{allowed, apps, firmware, later, restart, system, time, whats};
+use updates_model::{allowed, apps, firmware, later, restart, running, system, time, whats};
 
 use crate::due;
 use crate::show::me;
@@ -20,6 +20,7 @@ use crate::show::me;
 const APP: &str = "Updates";
 const WAIT: Duration = Duration::from_secs(24 * 60 * 60);
 const FRESH: i64 = 14 * time::DAY;
+const AGAIN: Duration = Duration::from_secs(5);
 
 pub fn bar() -> ExitCode {
     let waiting = Waiting {
@@ -276,6 +277,9 @@ pub fn notice() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    while running::changing() {
+        thread::sleep(AGAIN);
+    }
     thread::scope(|scope| {
         scope.spawn(|| restart_notice(&bus));
         scope.spawn(|| firmware_notice(&bus));

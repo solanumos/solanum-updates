@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -10,6 +11,8 @@ const NIGHTLY: &str = "/run/unattended-upgrades.pid";
 const NIGHTLY_STEP: &str = "/run/unattended-upgrades.progress";
 const NIGHTLY_NAME: &str = "unattended-upgr";
 const MOST: u64 = 4096;
+const LOCKS: &str = "/proc/locks";
+const PACKAGES: [&str; 2] = ["/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Step {
@@ -61,6 +64,27 @@ pub fn now() -> Option<Running> {
         .or_else(nightly)
         .map(Running::Update)
         .or_else(|| lock::holder().map(|_| Running::Other))
+}
+
+fn packages() -> bool {
+    let nodes: Vec<String> = PACKAGES
+        .iter()
+        .filter_map(|path| Some(fs::metadata(path).ok()?.ino().to_string()))
+        .collect();
+    let locks = fs::read_to_string(LOCKS).unwrap_or_default();
+    locks.lines().any(|line| {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let [_, _, _, "WRITE", pid, place, ..] = words[..] else {
+            return false;
+        };
+        let node = place.rsplit(':').next().unwrap_or_default();
+        nodes.iter().any(|known| known == node)
+            && fs::metadata(format!("/proc/{pid}")).is_ok_and(|process| process.uid() == 0)
+    })
+}
+
+pub fn changing() -> bool {
+    now().is_some() || packages()
 }
 
 pub fn text(words: &str, percent: Option<u64>) -> String {
