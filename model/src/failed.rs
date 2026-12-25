@@ -1,3 +1,4 @@
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -11,6 +12,7 @@ use crate::{allowed, running};
 pub const FOLDER: &str = "/var/lib/solanum-updates";
 pub const FILE: &str = "/var/lib/solanum-updates/failed";
 pub const ENDED: &str = "/var/lib/solanum-updates/ended";
+pub const FINISHED: &str = "/var/lib/solanum/finish-packages";
 const MOST: u64 = 16 << 10;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -41,8 +43,8 @@ pub fn whole() -> i64 {
     text.trim().parse().unwrap_or(0)
 }
 
-fn unfinished() -> bool {
-    !allowed::went_back() && !running::changing() && apt::Run::new().interrupted()
+fn finished() -> i64 {
+    std::fs::metadata(FINISHED).map_or(0, |file| file.mtime())
 }
 
 pub fn read(history: &History) -> Option<Failed> {
@@ -50,11 +52,14 @@ pub fn read(history: &History) -> Option<Failed> {
     let last = history.runs.iter().find(packages);
     let noted = noted();
     let after = |at: i64| last.is_some_and(|run| run.at > at && !run.failed);
-    if let Some(noted) = noted.filter(|noted| !after(noted.at)) {
-        return Some(noted);
+    let half = apt::Run::new().interrupted();
+    let mended = if half { 0 } else { finished() };
+    let noted = noted.filter(|noted| !after(noted.at) && !(noted.changed && mended > noted.at));
+    if noted.is_some() {
+        return noted;
     }
     let updates = |run: &&Run| matches!(run.what, What::Update | What::Automatic);
-    if unfinished() {
+    if half && !allowed::went_back() && !running::changing() {
         let cut = last.filter(updates);
         let cut = cut.filter(|run| run.failed || run.ended.is_none());
         return Some(Failed {
@@ -65,7 +70,7 @@ pub fn read(history: &History) -> Option<Failed> {
             ..Failed::default()
         });
     }
-    let last = last.filter(|run| run.failed && run.ended.is_some() && run.at > whole());
+    let last = last.filter(|run| run.failed && run.ended.is_some() && run.at > whole().max(mended));
     last.filter(updates).map(|run| Failed {
         at: run.at,
         changed: true,

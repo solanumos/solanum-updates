@@ -13,7 +13,7 @@ use crate::state::{self, Now};
 
 const LONGEST: i64 = 10 * 60;
 const MOST: u64 = 8 << 20;
-const WATCHED: [&str; 13] = [
+const WATCHED: [&str; 14] = [
     "/var/lib/dpkg/status",
     "/var/lib/dpkg/updates",
     "/var/lib/apt/lists",
@@ -26,6 +26,7 @@ const WATCHED: [&str; 13] = [
     allowed::WENT_BACK,
     failed::ENDED,
     failed::FILE,
+    failed::FINISHED,
     pause::FILE,
 ];
 
