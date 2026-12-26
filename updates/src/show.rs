@@ -133,14 +133,10 @@ pub fn listed(list: &[Pending]) -> Value {
     list.iter().map(one).collect()
 }
 
-const SHOWN: usize = 4;
+const SHOWN: usize = 3;
 
-fn names(all: &[&str]) -> String {
-    let first = all[..all.len().min(SHOWN)].join(", ");
-    match all.len().saturating_sub(SHOWN) {
-        0 => first,
-        more => t("%s and %d more", &[&first, &more]),
-    }
+fn names(all: &[&str]) -> Option<String> {
+    (1..=SHOWN).contains(&all.len()).then(|| all.join(", "))
 }
 
 fn part(id: &str, label: String, list: &[&Pending]) -> Option<Value> {
@@ -148,11 +144,10 @@ fn part(id: &str, label: String, list: &[&Pending]) -> Option<Value> {
         return None;
     }
     let all: Vec<&str> = list.iter().map(|one| one.name.as_str()).collect();
-    let mut detail = names(&all);
-    if id == Part::Firmware.word() {
-        let apart = t("Started by itself, with the charger in", &[]);
-        detail = format!("{detail}. {apart}");
-    }
+    let apart =
+        (id == Part::Firmware.word()).then(|| t("Started by itself, with the charger in", &[]));
+    let detail: Vec<String> = names(&all).into_iter().chain(apart).collect();
+    let detail = detail.join(". ");
     let count = list.len();
     Some(json!({"id": id, "label": label, "detail": detail, "count": count, "waits": waits(count)}))
 }
@@ -292,10 +287,10 @@ fn changes(run: &Run, pointed: bool) -> String {
     let mut packages: Vec<&Package> = run.packages.iter().collect();
     packages.sort_by_key(|one| one.change != Change::Updated);
     let all: Vec<&str> = packages.iter().map(|one| one.name.as_str()).collect();
-    let mut said = match all.is_empty() {
-        true => run.summary(),
-        false => format!("{}: {}", run.summary(), names(&all)),
-    };
+    let mut said = run.summary();
+    if let Some(names) = names(&all) {
+        said = format!("{said}: {names}");
+    }
     if pointed && run.point.is_none() && run.what != What::Apps {
         let none = t("No restore point from before it", &[]);
         said = format!("{said}. {none}");
