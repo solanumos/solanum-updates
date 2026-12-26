@@ -105,12 +105,12 @@ pub fn next(solanum: &[Pending]) -> Vec<Text> {
 }
 
 impl Text {
-    pub fn paragraph(&self) -> String {
+    pub fn sentences(&self) -> String {
         let whole = |line: &String| match line.ends_with(['.', '!', '?', ':', '…']) {
             true => line.clone(),
             false => format!("{line}."),
         };
         let lines: Vec<String> = self.lines.iter().map(whole).collect();
-        lines.join(" ")
+        lines.join("\n")
     }
 }

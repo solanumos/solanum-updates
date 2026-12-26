@@ -224,7 +224,7 @@ pub fn page_json() -> ExitCode {
 
 fn version(text: &Text, state: &str) -> Value {
     json!({"id": text.version, "label": t("SolanumOS %s", &[&text.version]),
-        "detail": text.paragraph(), "state": state, "lines": text.lines})
+        "detail": text.sentences(), "state": state, "lines": text.lines})
 }
 
 pub fn news_json() -> ExitCode {
