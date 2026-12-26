@@ -3,6 +3,7 @@ mod firmware;
 mod lists;
 mod mirror;
 mod needed;
+mod note;
 mod packages;
 mod person;
 mod point;
@@ -20,6 +21,7 @@ use solanum_common::words::{self, t};
 use updates_model::mirror::PATTERN;
 
 const LONGEST: Duration = Duration::from_secs(9 * 60 * 60);
+const LOOKING: Duration = Duration::from_secs(60 * 60);
 const CLOCK: &str = "any|([01][0-9]|2[0-3]):[0-5][0-9]";
 
 fn main() -> ExitCode {
@@ -33,6 +35,9 @@ fn main() -> ExitCode {
             &t("Update this computer", &[]),
             &t("Updating this computer needs an administrator", &[]),
         )
+        .verb("look", "", run::look)
+        .within(LOOKING)
+        .action("run")
         .verb("system", "", run::only_system)
         .within(LONGEST)
         .action("run")

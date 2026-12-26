@@ -7,6 +7,7 @@ use solanum_common::words::t;
 use crate::{kernels, programs};
 
 const TOOL: &str = "/usr/sbin/needrestart";
+pub const FIRMWARE: &str = "/run/solanum/updates-firmware";
 const REQUIRED: &str = "/run/reboot-required";
 const PACKAGES: &str = "/run/reboot-required.pkgs";
 const NVIDIA: &str = "/sys/module/nvidia/version";
@@ -31,6 +32,7 @@ struct Facts {
     required: bool,
     packages: Vec<String>,
     driver: bool,
+    firmware: bool,
     running: String,
     newest: String,
 }
@@ -92,6 +94,7 @@ fn facts() -> Facts {
         required,
         packages: packages.lines().map(str::to_string).collect(),
         driver: new_driver(),
+        firmware: Path::new(FIRMWARE).exists(),
         newest: kernels::newest(&running).unwrap_or_default(),
         running,
     }
@@ -153,6 +156,9 @@ impl Facts {
                 "NVIDIA's new driver works only once you restart, so restart before you log out.",
                 &[],
             ));
+        }
+        if self.firmware {
+            why.push(t("The new firmware is put in when you restart.", &[]));
         }
         let listed = self.packages.iter().any(|name| !name.trim().is_empty());
         match self.named().as_slice() {

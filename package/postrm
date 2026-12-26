@@ -2,12 +2,16 @@
 set -e
 if [ "$1" = purge ]; then
   rm -f "$DPKG_ROOT/etc/solanum/updates-paused"
+  for file in apps ended failed; do
+    rm -f "$DPKG_ROOT/var/lib/solanum-updates/$file"
+  done
   for timer in apt-daily-upgrade solanum-flatpak-update; do
     folder="$DPKG_ROOT/etc/systemd/system/$timer.timer.d"
     rm -f "$folder/solanum.conf"
     rmdir --ignore-fail-on-non-empty "$folder" 2>/dev/null || true
   done
   rmdir --ignore-fail-on-non-empty "$DPKG_ROOT/etc/solanum" 2>/dev/null || true
+  rmdir --ignore-fail-on-non-empty "$DPKG_ROOT/var/lib/solanum-updates" 2>/dev/null || true
 fi
 if [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ]; then
   systemctl --system daemon-reload || true

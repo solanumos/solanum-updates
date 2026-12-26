@@ -4,14 +4,18 @@ use solanum_common::events::Kind;
 use solanum_common::run::Limit;
 use solanum_common::words::t;
 use updates_model::kernels;
+use updates_model::power;
 use updates_model::room::{self, Place};
-use updates_model::system::bare;
+use updates_model::system::{Planned, bare};
 
 use crate::work::{Trouble, agreed, changed, choose, say};
 
+const LITTLE: u64 = 25;
 const ASKING: u64 = 120;
 const REMOVING: Duration = Duration::from_secs(30 * 60);
-const PURGE: [&str; 7] = [
+const PURGE: [&str; 9] = [
+    "env",
+    "SOLANUM_POINT=no",
     "apt-get",
     "-y",
     "-o",
@@ -83,12 +87,23 @@ fn cleared(place: &Place) -> Result<(), Trouble> {
     Ok(())
 }
 
-pub fn enough() -> Result<(), Trouble> {
-    let Some(place) = room::tight() else {
+pub fn charged() -> Result<(), Trouble> {
+    let Some(left) = power::left().filter(|left| *left < LITTLE) else {
+        return Ok(());
+    };
+    let risk = "The battery is at %d %%, and the charger isn't in. If it runs out halfway, packages stay half set up";
+    say(Kind::Warn, &t(risk, &[&left]));
+    let anyway = t("Update anyway", &[]);
+    agreed(&t("Update on this little battery?", &[]), &anyway)
+}
+
+pub fn enough(planned: &Planned) -> Result<(), Trouble> {
+    let wanted = room::wanted(planned);
+    let Some(place) = room::tight(wanted) else {
         return Ok(());
     };
     cleared(&place)?;
-    let Some(place) = room::tight() else {
+    let Some(place) = room::tight(wanted) else {
         return Ok(());
     };
     let risk = t(

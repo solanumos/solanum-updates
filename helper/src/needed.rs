@@ -42,6 +42,12 @@ fn needed(name: &str) -> bool {
         || (UNLOCKS.contains(&name) && encrypted())
 }
 
+pub fn kept(removed: &[String]) -> Vec<String> {
+    let run = Run::new();
+    let ours = |name: &&String| needed(name) || run.protected(name);
+    removed.iter().filter(ours).cloned().collect()
+}
+
 pub fn lost(removed: &[String]) -> Result<Vec<String>, String> {
     if removed.is_empty() {
         return Ok(Vec::new());

@@ -107,10 +107,13 @@ pub fn check(before: &Session, caller: &Caller, point: Option<u32>) -> Result<()
     let stay = t("Don't log out or restart yet.", &[]);
     let out = match point {
         Some(point) => t(
-            "solanum-restore back %d restores the system from before this update",
+            "Restore the system from before this update first: point %d",
             &[&point],
         ),
-        None => t("solanum-restore lists the points you can go back to", &[]),
+        None => t(
+            "Settings, Restore points shows the points you can restore",
+            &[],
+        ),
     };
     say(Kind::Warn, &format!("{stay} {out}"));
     Err(Trouble::Over)

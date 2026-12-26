@@ -5,6 +5,8 @@ use crate::{Pending, ours};
 
 const LIMIT: u64 = 120;
 const MOST: usize = 16 << 20;
+const STATES: &str =
+    "${db:Status-Eflag} ${db:Status-Want} ${db:Status-Status} ${binary:Package}=${Version}\n";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Planned {
@@ -68,10 +70,37 @@ fn read(text: &str) -> Planned {
 }
 
 pub fn planned() -> Result<Planned, String> {
+    plan(&["-s", "full-upgrade"])
+}
+
+pub fn mending() -> Result<Planned, String> {
+    plan(&["-s", "--fix-broken", "install"])
+}
+
+pub fn damaged() -> Vec<String> {
+    let asked = Limit::secs(LIMIT)
+        .most(MOST)
+        .english()
+        .capture("dpkg-query", &["-W", "-f", STATES]);
+    let known = asked.map(|output| output.text()).unwrap_or_default();
+    let names = known.lines().filter_map(|line| {
+        let mut words = line.split_whitespace();
+        let (flag, wanted, state) = (words.next()?, words.next()?, words.next()?);
+        let broken = flag == "reinstreq" || state == "half-installed";
+        words
+            .next()
+            .filter(|_| broken && matches!(wanted, "install" | "hold"))
+    });
+    names
+        .map(|name| name.trim_end_matches('=').to_string())
+        .collect()
+}
+
+fn plan(args: &[&str]) -> Result<Planned, String> {
     let output = Limit::secs(LIMIT)
         .most(MOST)
         .english()
-        .capture("apt-get", &["-s", "full-upgrade"])
+        .capture("apt-get", args)
         .map_err(|error| t("apt-get can't start: %s", &[&error]))?;
     if output.timed_out {
         return Err(t("apt-get took longer than two minutes", &[]));

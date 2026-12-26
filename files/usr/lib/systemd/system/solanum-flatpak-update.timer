@@ -3,7 +3,7 @@ Description=Update Flatpak apps every day
 
 [Timer]
 OnBootSec=15min
-OnCalendar=daily
+OnCalendar=hourly
 RandomizedDelaySec=30min
 
 [Install]

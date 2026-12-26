@@ -5,8 +5,8 @@ use solanum_common::privilege::Caller;
 use solanum_common::words::t;
 use updates_model::apps::{self, FLATPAK};
 
-use crate::work::{self, Trouble, say};
-use crate::{packages, person};
+use crate::work::{self, Trouble, say, send};
+use crate::{note, packages, person};
 
 const LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
 const TICK: Duration = Duration::from_millis(200);
@@ -30,20 +30,21 @@ fn named(line: &str) -> Option<&str> {
 
 impl Seen {
     fn heard(&mut self, event: &Event) {
-        events::send(event);
+        send(event);
         let Some(name) = named(&event.text) else {
             return;
         };
+        note::changing();
         let text = t("Updating %s", &[&name]);
         self.total = self.total.max(self.done + 1);
-        events::send(&Event::progress(&text, self.done, self.total));
+        send(&Event::progress(&text, self.done, self.total));
         self.done += 1;
     }
 
     fn finished(&self) {
         if self.done > 0 {
             let text = t("The apps are up to date", &[]);
-            events::send(&Event::progress(&text, self.total, self.total));
+            send(&Event::progress(&text, self.total, self.total));
         }
     }
 }
